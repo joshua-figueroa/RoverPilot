@@ -5,7 +5,7 @@
 const uint32_t TIMEOUT_MS = 300;  // stop when no valid command arrives for this long
 const int DEADBAND = 5;           // ignore levels below this, in percent
 const int MIN_PWM = 90;           // lowest PWM expected to turn a wheel; tune on the floor
-const int MAX_PWM = 200;          // speed cap, out of 255
+const int MAX_PWM = 255;          // speed cap, out of 255; use 200 if the motor supply is above 5 V
 const int RAMP_STEP = 4;          // percent per 10 ms tick, ~250 ms to full speed
 
 struct Command {
