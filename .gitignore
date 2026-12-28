@@ -1,0 +1,24 @@
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Arduino / ESP32 build output
+build/
+*.elf
+*.bin
+*.map
+*.o
+
+# Local dump of the Mega's previous firmware
+firmware/backup/
+
+# Wi-Fi names, passwords and keys
+secrets.h
+arduino_secrets.h
+.env
+.env.*
+!.env.example
