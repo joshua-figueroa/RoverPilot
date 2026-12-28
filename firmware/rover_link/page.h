@@ -1,3 +1,4 @@
+// Generated from page.html by build_page.sh. Do not edit.
 #pragma once
 const char PAGE[] = R"HTML(<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -109,4 +110,5 @@ document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)halt();else if(!ws)connect()});
 addEventListener('pagehide',halt);addEventListener('blur',halt);
 connect();
-</script></body></html>)HTML";
+</script></body></html>
+)HTML";
