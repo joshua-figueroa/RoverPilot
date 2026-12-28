@@ -1,7 +1,7 @@
 // Resurgence rover: Arduino Mega + V1 (L293D / AFMotor) motor shield.
 //
 // Takes text commands, one per line, at 115200 baud from either
-//   USB (Serial) for bench tests, or Serial1 (RX1 = pin 19, TX1 = pin 18) for the ESP32:
+//   USB (Serial) for bench tests, or Serial1 (RX1 = pin 19) for the ESP32:
 //     D <throttle> <steer>   each -100..100; forward and right are positive
 //     S                      stop
 // Repeat commands at least every 300 ms or the motors stop. After power-up, a
@@ -46,16 +46,14 @@ void readCommands(Stream &port, LineParser &parser) {
   while (port.available()) {
     LineResult r = parser.push(port.read(), c);
     if (r == LINE_OK) guard.command(c, millis());
-    else if (r == LINE_BAD) port.println(F("ERR"));
+    else if (r == LINE_BAD) Serial.println(F("ERR"));
   }
 }
 
 void reportState() {
   if (guard.state() == reported) return;
   reported = guard.state();
-  const __FlashStringHelper *text = reported == READY ? F("READY") : F("LOCKED");
-  Serial.println(text);
-  Serial1.println(text);
+  Serial.println(reported == READY ? F("READY") : F("LOCKED"));
 }
 
 void setup() {
