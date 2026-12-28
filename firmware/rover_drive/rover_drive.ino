@@ -15,13 +15,12 @@ struct Wheel {
   bool inverted;  // true: the motor's BACKWARD drives the car forward
 };
 
-// Front is the end the Mega's USB port faces. Check this on the bench whenever
-// the board or motor wires move.
+// The camera faces away from the Mega's USB port. Sides are camera-relative.
 Wheel wheels[] = {
-    {AF_DCMotor(1, MOTOR34_1KHZ), false, false},  // M1: front right
-    {AF_DCMotor(2, MOTOR34_1KHZ), true, false},   // M2: front left
-    {AF_DCMotor(3, MOTOR34_1KHZ), true, false},   // M3: rear left
-    {AF_DCMotor(4, MOTOR34_1KHZ), false, false},  // M4: rear right
+    {AF_DCMotor(1, MOTOR34_1KHZ), true, true},   // M1: rear left
+    {AF_DCMotor(2, MOTOR34_1KHZ), false, true},  // M2: rear right
+    {AF_DCMotor(3, MOTOR34_1KHZ), false, true},  // M3: front right
+    {AF_DCMotor(4, MOTOR34_1KHZ), true, true},   // M4: front left
 };
 
 const uint32_t TICK_MS = 10;

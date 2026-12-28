@@ -12,10 +12,10 @@ It is the next version of [Resurgence Rover](https://github.com/joshua-figueroa/
 
 ```mermaid
 flowchart LR
-  Phone -- Wi-Fi --> ESP32 -- serial --> Mega[Arduino Mega] --> Shield[Motor shield] --> Motors[4 motors]
+  Phone -- Wi-Fi --> ESP32[ESP32-CAM] -- serial --> Mega[Arduino Mega] --> Shield[Motor shield] --> Motors[4 motors]
 ```
 
-- **ESP32** hosts the drive page and passes joystick commands to the Mega.
+- **ESP32-CAM** serves live video and the drive page and passes joystick commands to the Mega.
 - **Arduino Mega** runs the motors and decides when it is safe to move.
 
 ## Safety
@@ -26,24 +26,24 @@ flowchart LR
 
 ## Hardware
 
-Arduino Mega 2560, HW-130 motor shield (L293D), 38-pin ESP32 development board, four DC gear motors, and a USB power bank with two outputs.
+Arduino Mega 2560, HW-130 motor shield (L293D), AI Thinker ESP32-CAM with OV2640, four DC gear motors, and a USB power bank with two outputs.
 
 | From | To |
 |---|---|
-| Front right, front left motors | M1, M2 |
-| Rear left, rear right motors | M3, M4 |
+| Front right, front left motors | M3, M4 |
+| Rear left, rear right motors | M1, M2 |
 | Power bank output 1 | Mega USB |
 | Power bank output 2 (+, −) | Shield EXT_PWR (M+, GND) |
-| ESP32 G17 | Mega 19 (RX1) |
-| ESP32 GND | Mega GND |
-| ESP32 V5 | Mega 5V |
+| ESP32-CAM IO13 | Mega 19 (RX1) |
+| ESP32-CAM GND | Mega GND |
+| ESP32-CAM 5V | Mega 5V |
 
-The front is the end the Mega's USB port faces.
+The front is the camera end, opposite the Mega's USB port.
 
 > [!WARNING]
 > - Keep the shield's **PWR jumper off**.
 > - Leave **Mega pin 18** empty. Its 5 V signal can damage the ESP32.
-> - Disconnect **V5** before plugging a USB cable into the ESP32.
+> - Disconnect the camera from the Mega before powering it from the USB adapter.
 > - Above 5 V motor power, set `MAX_PWM` to 200 in [`drive_logic.h`](firmware/rover_drive/drive_logic.h) first.
 
 ## Get started
@@ -63,21 +63,30 @@ Set your Wi-Fi password in `secrets.h`, which git ignores:
 cp firmware/rover_link/secrets.example.h firmware/rover_link/secrets.h
 ```
 
-Disconnect the motor power and upload to each board. `arduino-cli board list` shows the ports.
+Disconnect motor power before uploading. For the camera upload, use the 38-pin ESP32 dev board as a USB adapter. With USB unplugged and both boards disconnected from the rover, wire the following pins.
+
+| Dev board | ESP32-CAM |
+|---|---|
+| V5 | 5V |
+| GND | GND |
+| TXD | U0T |
+| RXD | U0R |
+
+Connect EN to GND on the dev board and IO0 to GND on the camera. Leave VCC and 3V3 empty. Plug the dev board into USB. `arduino-cli board list` shows the ports.
 
 ```sh
 arduino-cli compile --upload -p <mega-port> --fqbn arduino:avr:mega firmware/rover_drive
-arduino-cli compile --upload -p <esp32-port> --board-options UploadSpeed=460800 --fqbn esp32:esp32:esp32 firmware/rover_link
+arduino-cli compile --upload -p <esp32-port> --fqbn esp32:esp32:esp32cam firmware/rover_link
 ```
 
-Lift the wheels for the first run. Join the `RoverPilot` Wi-Fi on your phone and open `http://192.168.4.1`.
+After uploading, unplug USB, remove the IO0 jumper and disconnect the adapter. Reconnect the camera to the unpowered Mega using the hardware table above. Lift the wheels before powering on. Join the `RoverPilot` Wi-Fi on your phone and open `http://192.168.4.1`.
 
 ## Development
 
 | Path | Purpose |
 |---|---|
 | [`firmware/rover_drive`](firmware/rover_drive) | Mega code: motors and safety rules |
-| [`firmware/rover_link`](firmware/rover_link) | ESP32 code: Wi-Fi, drive page and command link |
+| [`firmware/rover_link`](firmware/rover_link) | ESP32-CAM code: Wi-Fi, video, drive page and command link |
 | [`firmware/tests`](firmware/tests) | Tests for the safety rules |
 
 After editing [`page.html`](firmware/rover_link/page.html), run `firmware/rover_link/build_page.sh` and upload the ESP32 again.
@@ -106,6 +115,6 @@ Send `D 0 0` once to unlock, then repeat commands at least every 300 ms.
 
 - [x] Motor control with a safety stop
 - [x] Drive from a phone
-- [ ] Live video from an ESP32-CAM
+- [x] Live video from an ESP32-CAM
 - [ ] Lighter 7.4 V battery
 - [ ] Native iPhone app with game controller support

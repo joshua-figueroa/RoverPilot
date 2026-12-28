@@ -1,19 +1,21 @@
-// ESP32 Development Board: phone drive page and command link to the Mega.
+// ESP32-CAM: phone drive page, live video, and command link to the Mega.
 //
 // Creates its own Wi-Fi network (see secrets.h) and serves the drive page at
 // http://192.168.4.1. Commands arrive over a WebSocket and are passed to the
 // Mega as they come in, never repeated, so if the phone goes quiet the Mega's
 // 300 ms timeout stops the car.
 //
-// Wiring: GPIO17 (TX2) -> Mega pin 19 (RX1), and GND -> GND.
+// Wiring: IO13 -> Mega pin 19 (RX1), and GND -> GND.
 // Do not connect Mega pin 18 (TX1) here without a level shifter: it is 5 V.
 #include <WiFi.h>
 #include <esp_http_server.h>
 #include <lwip/sockets.h>
+#include "camera.h"
 #include "page.h"
 #include "secrets.h"
 
-const int LINK_TX = 17;
+const int LINK_TX = 13;  // 16 and 17 belong to the camera board's memory
+const int FLASH_LED = 4;
 const uint32_t DRIVER_IDLE_MS = 1500;  // another phone may take over after this
 const size_t MAX_COMMAND = 11;         // "D -100 -100"
 
@@ -95,12 +97,16 @@ void setup() {
   Serial.begin(115200);
   Serial2.begin(115200, SERIAL_8N1, -1, LINK_TX);
   sendToMega("S");
+  pinMode(FLASH_LED, OUTPUT);
+  digitalWrite(FLASH_LED, LOW);
+  bool camera = startCamera();
 
   WiFi.mode(WIFI_AP);
   bool wifi = WiFi.softAP(AP_SSID, AP_PASSWORD);
   WiFi.setSleep(false);
 
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+  config.max_open_sockets = 5;
   config.lru_purge_enable = true;
   config.recv_wait_timeout = 2;
   config.send_wait_timeout = 2;
@@ -121,8 +127,11 @@ void setup() {
     socket.is_websocket = true;
     httpd_register_uri_handler(server, &socket);
   }
-  Serial.printf("rover_link wifi=%s web=%s http://%s\n", wifi ? "ok" : "FAILED",
-                web ? "ok" : "FAILED", WiFi.softAPIP().toString().c_str());
+  bool video = startVideoServer();
+  Serial.printf("rover_link wifi=%s web=%s camera=%s psram=%s video=%s http://%s\n",
+                wifi ? "ok" : "FAILED", web ? "ok" : "FAILED", camera ? "ok" : "FAILED",
+                psramFound() ? "yes" : "no", video ? "ok" : "FAILED",
+                WiFi.softAPIP().toString().c_str());
 }
 
 void loop() { delay(1000); }
