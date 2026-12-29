@@ -1,25 +1,25 @@
-// Drive rules with no Arduino dependencies, so they can be tested on a computer.
 #pragma once
 #include <stdint.h>
 
-const uint32_t TIMEOUT_MS = 300;  // stop when no valid command arrives for this long
-const int DEADBAND = 5;           // ignore levels below this, in percent
-const int MIN_PWM = 90;           // lowest PWM expected to turn a wheel; tune on the floor
-const int MAX_PWM = 255;          // speed cap, out of 255; use 200 if the motor supply is above 5 V
+const uint32_t TIMEOUT_MS = 300;
+const int DEADBAND = 5;
+const int MIN_PWM = 90;
+const int MAX_PWM = 255;  // Reduce to 200 before switching motor power above 5 V.
 const int RAMP_STEP = 4;          // percent per 10 ms tick, ~250 ms to full speed
 
 struct Command {
   bool stop;
-  int throttle;  // -100 (reverse) to 100 (forward)
-  int steer;     // -100 (left) to 100 (right)
+  int throttle;
+  int steer;
 };
 
-enum LineResult { LINE_NONE, LINE_OK, LINE_BAD };
+enum LineResult { LINE_NONE, LINE_OK, LINE_PAN, LINE_HORN, LINE_BAD };
 
-// Reads "D <throttle> <steer>" and "S" lines. Anything malformed is rejected whole.
 class LineParser {
  public:
   LineParser() : len_(0), overflow_(false) {}
+
+  int panOffset = 0;
 
   LineResult push(char c, Command &out) {
     if (c == '\r') return LINE_NONE;
@@ -29,12 +29,19 @@ class LineParser {
       return LINE_NONE;
     }
     bool overflow = overflow_;
-    bool empty = len_ == 0;
+    uint8_t length = len_;
     buf_[len_] = '\0';
     len_ = 0;
     overflow_ = false;
     if (overflow) return LINE_BAD;
-    if (empty) return LINE_NONE;
+    if (!length) return LINE_NONE;
+    if (length == 1 && buf_[0] == 'H') return LINE_HORN;
+    if (buf_[0] == 'P' && buf_[1] == ' ') {
+      const char *p = buf_ + 2;
+      if (!number(p, panOffset) || p != buf_ + length || panOffset < -60 || panOffset > 60)
+        return LINE_BAD;
+      return LINE_PAN;
+    }
     return parse(out) ? LINE_OK : LINE_BAD;
   }
 
@@ -76,8 +83,7 @@ class LineParser {
 
 enum DriveState { LOCKED, READY };
 
-// Starts LOCKED and returns there on a stop or timeout. Only a neutral command
-// (D 0 0) unlocks it, so a held stick can't move the car after a reconnect.
+// Require neutral after a stop or timeout so reconnecting cannot restart motion.
 class DriveGuard {
  public:
   DriveGuard() : state_(LOCKED), throttle_(0), steer_(0), last_(0) {}
@@ -129,7 +135,6 @@ inline Sides mix(int throttle, int steer) {
   return s;
 }
 
-// Speeds up gradually, slows down at once, and passes through zero to reverse.
 inline int rampLevel(int current, int target) {
   if ((current > 0 && target < 0) || (current < 0 && target > 0)) return 0;
   if (magnitude(target) <= magnitude(current)) return target;

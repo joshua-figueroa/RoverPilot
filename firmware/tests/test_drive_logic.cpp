@@ -1,4 +1,3 @@
-// Host tests: c++ -std=c++11 -Wall -Wextra -o /tmp/t firmware/tests/test_drive_logic.cpp && /tmp/t
 #include <cstdio>
 #include "../rover_drive/drive_logic.h"
 
@@ -27,15 +26,15 @@ static void parser() {
   for (const char *b : bad) CHECK(feed(p, b, c) == LINE_BAD);
   CHECK(feed(p, "\r\n", c) == LINE_NONE);
   CHECK(feed(p, "junk junk junk junk junk D 50 0\n", c) == LINE_BAD);
-  CHECK(feed(p, "D 1 2\n", c) == LINE_OK && c.throttle == 1 && c.steer == 2);  // recovers
+  CHECK(feed(p, "D 1 2\n", c) == LINE_OK && c.throttle == 1 && c.steer == 2);
 }
 
 static void mixing() {
   Sides s = mix(100, 0);   CHECK(s.left == 100 && s.right == 100);
   s = mix(-60, 0);         CHECK(s.left == -60 && s.right == -60);
-  s = mix(0, 50);          CHECK(s.left == 50 && s.right == -50);   // turn right in place
-  s = mix(50, -25);        CHECK(s.left == 25 && s.right == 75);    // forward, bearing left
-  s = mix(100, 100);       CHECK(s.left == 100 && s.right == 0);    // scaled, never above 100
+  s = mix(0, 50);          CHECK(s.left == 50 && s.right == -50);
+  s = mix(50, -25);        CHECK(s.left == 25 && s.right == 75);
+  s = mix(100, 100);       CHECK(s.left == 100 && s.right == 0);
   s = mix(0, 0);           CHECK(s.left == 0 && s.right == 0);
 }
 
@@ -44,23 +43,23 @@ static void levels() {
   CHECK(levelToPwm(5) >= MIN_PWM && levelToPwm(100) == MAX_PWM && levelToPwm(-100) == MAX_PWM);
   CHECK(rampLevel(0, 100) == RAMP_STEP);
   CHECK(rampLevel(98, 100) == 100);
-  CHECK(rampLevel(100, 0) == 0);        // slowing down is immediate
+  CHECK(rampLevel(100, 0) == 0);
   CHECK(rampLevel(100, 30) == 30);
-  CHECK(rampLevel(100, -100) == 0);     // reversing passes through zero
+  CHECK(rampLevel(100, -100) == 0);
   CHECK(rampLevel(0, -100) == -RAMP_STEP);
 }
 
 static void safety() {
   DriveGuard g;
   CHECK(g.state() == LOCKED);
-  g.command(cmd(80, 0), 0);    CHECK(g.state() == LOCKED && g.throttle() == 0);  // boots locked
+  g.command(cmd(80, 0), 0);    CHECK(g.state() == LOCKED && g.throttle() == 0);
   g.command(cmd(0, 0), 10);    CHECK(g.state() == READY);
   g.command(cmd(80, 10), 20);  CHECK(g.state() == READY && g.throttle() == 80 && g.steer() == 10);
   g.tick(20 + TIMEOUT_MS - 1); CHECK(g.throttle() == 80);
   g.tick(20 + TIMEOUT_MS);     CHECK(g.state() == LOCKED && g.throttle() == 0 && g.steer() == 0);
   g.command(cmd(80, 0), 900);  CHECK(g.throttle() == 0);   // link back, stick still held: stay stopped
   g.command(cmd(0, 0), 910);
-  g.command(cmd(40, 0), 920);  CHECK(g.throttle() == 40);  // released, then fresh input
+  g.command(cmd(40, 0), 920);  CHECK(g.throttle() == 40);
   g.command(stopCmd(), 930);   CHECK(g.state() == LOCKED && g.throttle() == 0);
   g.command(cmd(40, 0), 940);  CHECK(g.throttle() == 0);
 

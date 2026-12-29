@@ -1,8 +1,4 @@
-// Camera for the ESP32-CAM (AI Thinker layout, OV2640).
-//
-// Serves one JPEG per request at http://<rover>:81/frame. The page asks for the
-// next picture only after showing the last, so old video can't queue up. It runs
-// on its own server, so video can't block the drive commands on port 80.
+// AI Thinker ESP32-CAM with OV2640.
 #pragma once
 #include <esp_camera.h>
 #include <esp_http_server.h>
@@ -29,17 +25,17 @@ inline bool startCamera() {
   c.pin_reset = -1;
   c.xclk_freq_hz = 20000000;
   c.pixel_format = PIXFORMAT_JPEG;
-  c.jpeg_quality = 12;  // lower is sharper but slower to send
+  c.jpeg_quality = 12;
   bool psram = psramFound();
   c.frame_size = psram ? FRAMESIZE_VGA : FRAMESIZE_QVGA;
   c.fb_location = psram ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
   c.fb_count = psram ? 2 : 1;
-  c.grab_mode = psram ? CAMERA_GRAB_LATEST : CAMERA_GRAB_WHEN_EMPTY;  // skip old frames
+  c.grab_mode = psram ? CAMERA_GRAB_LATEST : CAMERA_GRAB_WHEN_EMPTY;
   return esp_camera_init(&c) == ESP_OK;
 }
 
 inline esp_err_t handleFrame(httpd_req_t *req) {
-  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");  // the page is on port 80
+  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   camera_fb_t *frame = esp_camera_fb_get();
   if (!frame) {
@@ -63,8 +59,8 @@ inline esp_err_t handleFrame(httpd_req_t *req) {
 inline bool startVideoServer() {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.server_port = 81;
-  config.ctrl_port += 1;       // each server needs its own
-  config.task_priority -= 1;   // drive commands go first
+  config.ctrl_port += 1;  // HTTP server instances need distinct control ports.
+  config.task_priority -= 1;  // Prioritize drive commands over video.
   config.max_open_sockets = 3;
   config.lru_purge_enable = true;
   config.send_wait_timeout = 2;

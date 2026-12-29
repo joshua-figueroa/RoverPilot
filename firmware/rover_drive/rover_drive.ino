@@ -1,18 +1,30 @@
-// Resurgence rover: Arduino Mega + V1 (L293D / AFMotor) motor shield.
-//
-// Takes text commands, one per line, at 115200 baud from either
-//   USB (Serial) for bench tests, or Serial1 (RX1 = pin 19) for the ESP32:
-//     D <throttle> <steer>   each -100..100; forward and right are positive
-//     S                      stop
-// Repeat commands at least every 300 ms or the motors stop. After power-up, a
-// stop or a timeout, send "D 0 0" once before the car will move again.
 #include <AFMotor.h>
+#include <Servo.h>
 #include "drive_logic.h"
+
+// H repeats every 150 ms. Allow for jitter, then silence the horn on link loss.
+const int HORN_PIN = 52;
+const uint32_t HORN_MS = 225;
+bool hornOn = false;
+uint32_t lastHonk = 0;
+
+void setHorn(bool on) {
+  if (on) lastHonk = millis();
+  hornOn = on;
+  digitalWrite(HORN_PIN, on ? HIGH : LOW);
+}
+
+Servo cameraPan;
+const int PAN_PIN = 22;
+void setPan(int offset) {
+  if (!cameraPan.attached()) cameraPan.attach(PAN_PIN, 1000, 2000);
+  cameraPan.writeMicroseconds(1500 - offset * 5);
+}
 
 struct Wheel {
   AF_DCMotor motor;
   bool left;
-  bool inverted;  // true: the motor's BACKWARD drives the car forward
+  bool inverted;
 };
 
 // The camera faces away from the Mega's USB port. Sides are camera-relative.
@@ -44,7 +56,11 @@ void readCommands(Stream &port, LineParser &parser) {
   Command c;
   while (port.available()) {
     LineResult r = parser.push(port.read(), c);
-    if (r == LINE_OK) guard.command(c, millis());
+    if (r == LINE_OK) {
+      guard.command(c, millis());
+      if (c.stop) setHorn(false);
+    } else if (r == LINE_HORN) setHorn(true);
+    else if (r == LINE_PAN) setPan(parser.panOffset);
     else if (r == LINE_BAD) Serial.println(F("ERR"));
   }
 }
@@ -57,6 +73,8 @@ void reportState() {
 
 void setup() {
   applyMotors();
+  pinMode(HORN_PIN, OUTPUT);
+  digitalWrite(HORN_PIN, LOW);
   Serial.begin(115200);
   Serial1.begin(115200);
   pinMode(19, INPUT_PULLUP);  // keeps RX1 quiet while no ESP32 is connected
@@ -69,6 +87,7 @@ void loop() {
 
   uint32_t now = millis();
   guard.tick(now);
+  if (hornOn && now - lastHonk >= HORN_MS) setHorn(false);
   if (now - lastTick >= TICK_MS) {
     lastTick = now;
     Sides target = mix(guard.throttle(), guard.steer());

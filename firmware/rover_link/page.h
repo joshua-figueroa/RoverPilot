@@ -9,7 +9,7 @@ const char PAGE[] = R"HTML(<!doctype html>
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#14171a;color:#eef1f3;font:600 17px system-ui,sans-serif}
 #app{--w:100vw;--h:100vh;--side:max(20px,env(safe-area-inset-left),env(safe-area-inset-right));--short:var(--h);position:fixed;top:0;left:0;width:var(--w);height:var(--h)}
 @supports(height:100dvh){#app{--w:100dvw;--h:100dvh}}
-/* Safari can't lock rotation, so an upright phone gets the page turned sideways. */
+/* Rotate the controls when Safari cannot lock landscape. */
 @media(orientation:portrait){
 #app{--side:max(20px,env(safe-area-inset-top),env(safe-area-inset-bottom));--short:var(--w);width:var(--h);height:var(--w);left:100%;transform-origin:0 0;transform:rotate(90deg)}
 }
@@ -28,12 +28,16 @@ button{border:0;color:#eef1f3;font:inherit;touch-action:none}
 #stop{justify-self:end;width:min(100%,178px);height:56px;border-radius:12px;background:#d13438;color:#fff;font-size:22px;font-weight:700}
 #stop:active{background:#a8272b}
 
-.pad{position:absolute;bottom:16px;width:min(calc(var(--short) - 104px),220px);aspect-ratio:1;border-radius:50%;background:#1f242899;border:2px solid #6b767e;touch-action:none}
-#steer{left:var(--side)}
+#honk{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:7px;height:50px;padding:0 16px;border-radius:25px;background:#ffce63;color:#231d10;font-weight:750}
+#honk[aria-pressed=true]{background:#fff1be;box-shadow:0 0 0 4px #ffce6366}
+#honk:disabled{opacity:.55}
+.pad{position:absolute;bottom:16px;width:min(calc(var(--short) - 104px),220px,calc(50% - var(--side) - 70px));aspect-ratio:1;border-radius:50%;background:#1f242899;border:2px solid #6b767e;touch-action:none}
+#pan{left:var(--side)}
 #drive{right:var(--side)}
 .pad:before{content:"";position:absolute;background:#6b767e;border-radius:2px}
 #drive:before{left:calc(50% - 2px);top:12%;bottom:12%;width:4px}
-#steer:before{top:calc(50% - 2px);left:12%;right:12%;height:4px}
+#drive{background:linear-gradient(#6b767e,#6b767e) center/76% 4px no-repeat,#1f242899}
+#pan:before{top:calc(50% - 2px);left:12%;right:12%;height:4px}
 .knob{position:absolute;left:50%;top:50%;width:36%;aspect-ratio:1;margin:-18%;border-radius:50%;background:#8b969e;pointer-events:none}
 .ok .knob{background:#eef1f3}
 </style></head>
@@ -44,25 +48,38 @@ button{border:0;color:#eef1f3;font:inherit;touch-action:none}
 <div id="status" role="status"><i></i><span id="text">Connecting</span></div>
 <button id="stop">STOP</button>
 </div>
-<div class="pad" id="steer" aria-label="Steering joystick"><div class="knob"></div></div>
-<div class="pad" id="drive" aria-label="Forward and backward joystick"><div class="knob"></div></div>
+<button id="honk" aria-pressed="false" disabled>
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6M20 6q5 6 0 12"/></svg>HONK</button>
+<div class="pad" id="pan" aria-label="Camera pan"><div class="knob"></div></div>
+<div class="pad" id="drive" aria-label="Drive and steer"><div class="knob"></div></div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
 const SEND_MS=50,LATE_MS=300,MAX_WAITING=4,VIDEO_LOST_MS=1000;
 const portrait=matchMedia('(orientation:portrait)');
-let ws,speed=70,blocked=false,waiting=0,lastOk=0,busy=false,lastFrame=0;  // lastFrame 0: no live video yet
+let ws,speed=70,blocked=false,waiting=0,lastOk=0,busy=false,lastFrame=0;
 
-// A joystick that moves along one axis: up or right gives +1.
-function stick(id,vertical){
-  const pad=$(id),knob=pad.firstElementChild,self={value:0,finger:null,center(){self.finger=null;self.value=0;knob.style.transform=''}};
+let pendingPan=null;
+function stick(id,isDrive){
+  const pad=$(id),knob=pad.firstElementChild;
+  const self={x:0,y:0,finger:null,center(){
+    self.finger=null;
+    if(isDrive){self.x=self.y=0;knob.style.transform=''}
+  }};
+  function axis(v){
+    const dead=.12;
+    return Math.sign(v)*Math.max(0,Math.abs(v)-dead)/(1-dead);
+  }
   function move(e){
     const r=pad.getBoundingClientRect(),reach=r.width*.32;
     const sx=e.clientX-r.left-r.width/2,sy=e.clientY-r.top-r.height/2;
-    const along=portrait.matches?(vertical?-sx:sy):(vertical?sy:sx);  // undo the sideways turn
-    const d=Math.max(-1,Math.min(1,along/reach)),dead=.12;
-    knob.style.transform=vertical?'translateY('+d*reach+'px)':'translateX('+d*reach+'px)';
-    self.value=(Math.abs(d)<dead?0:(d-Math.sign(d)*dead)/(1-dead))*(vertical?-1:1);
+    const x=(portrait.matches?sy:sx)/reach;
+    const y=isDrive?(portrait.matches?sx:-sy)/reach:0;
+    const scale=Math.max(1,Math.hypot(x,y));
+    self.x=axis(x/scale);
+    self.y=axis(y/scale);
+    knob.style.transform='translate('+x/scale*reach+'px,'+(-y/scale*reach)+'px)';
+    if(!isDrive)pendingPan=Math.round(self.x*60);
   }
   function release(e){if(e.pointerId!==self.finger)return;self.center();if(!held())blocked=false}
   pad.addEventListener('pointerdown',e=>{if(self.finger!==null)return;self.finger=e.pointerId;pad.setPointerCapture(e.pointerId);move(e)});
@@ -70,25 +87,48 @@ function stick(id,vertical){
   for(const n of['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(n,release);
   return self;
 }
-const drive=stick('drive',true),steer=stick('steer',false);
-const held=()=>drive.finger!==null||steer.finger!==null;
+const drive=stick('drive',true),pan=stick('pan',false);
+const held=()=>drive.finger!==null||pan.finger!==null;
 
 function show(state,text){document.body.className=state;if($('text').textContent!==text)$('text').textContent=text}
-function center(){drive.center();steer.center()}
+function center(){drive.center();pan.center()}
 function send(text){if(ws&&ws.readyState===1){ws.send(text);waiting++}}
-function halt(){center();blocked=false;send('S')}
+function cancelPan(){pendingPan=null}
+const horn=$('honk');
+let hornFinger=null,nextPulse=0;
+function releaseHorn(){
+  hornFinger=null;
+  horn.setAttribute('aria-pressed','false');
+}
+function pulse(){
+  if(hornFinger===null||performance.now()<nextPulse||waiting>=MAX_WAITING-1)return;
+  send('H');
+  nextPulse=performance.now()+150;
+}
+horn.addEventListener('pointerdown',e=>{
+  if(horn.disabled||hornFinger!==null||e.button!==0)return;
+  hornFinger=e.pointerId;
+  horn.setPointerCapture(e.pointerId);
+  horn.setAttribute('aria-pressed','true');
+  nextPulse=0;
+  pulse();
+});
+for(const n of ['pointerup','pointercancel','lostpointercapture'])
+  horn.addEventListener(n,e=>{if(e.pointerId===hornFinger)releaseHorn()});
+function halt(){releaseHorn();cancelPan();center();blocked=false;send('S')}
 
 function connect(){
+  releaseHorn();horn.disabled=true;
+  cancelPan();
   if(document.hidden)return;
   const s=ws=new WebSocket('ws://'+location.host+'/ws');
   waiting=0;lastOk=performance.now();
   s.onopen=()=>{if(s===ws){waiting=0;lastOk=performance.now()}};
   s.onmessage=e=>{if(s!==ws)return;waiting=Math.max(0,waiting-1);busy=e.data==='busy';lastOk=performance.now()};
-  s.onclose=()=>{if(s!==ws)return;ws=null;blocked=held();setTimeout(()=>{if(!ws)connect()},500)};
+  s.onclose=()=>{if(s!==ws)return;releaseHorn();horn.disabled=true;ws=null;blocked=held();setTimeout(()=>{if(!ws)connect()},500)};
 }
 
-// Every command is sent once. If replies stop, sending stops too, so old
-// commands can't pile up and play back later.
+// Bound unacknowledged commands to prevent delayed motion.
 setInterval(()=>{
   if(document.hidden)return;
   const retry=()=>{const old=ws;ws=null;old.close();connect()};
@@ -101,12 +141,20 @@ setInterval(()=>{
   else if(late)show('wait','Weak connection');
   else if(blocked)show('wait','Let go of both joysticks to continue');
   else show('ok',lastFrame?'Connected':'Connected, no video');
+  horn.disabled=late||busy||blocked;
+  if(horn.disabled)releaseHorn();
+  if(late||busy||blocked||!lastFrame)cancelPan();
   if(waiting>=MAX_WAITING)return;
   const k=blocked?0:speed;
-  send('D '+(Math.round(drive.value*k)||0)+' '+(Math.round(steer.value*k)||0));
+  send('D '+(Math.round(drive.y*k)||0)+' '+(Math.round(drive.x*k)||0));
+  if(pendingPan!==null&&waiting<MAX_WAITING){
+    send('P '+pendingPan);
+    pendingPan=null;
+  }
+  pulse();
 },SEND_MS);
 
-// Asks for one picture at a time, so slow Wi-Fi lowers the frame rate instead of adding delay.
+// One frame in flight keeps latency bounded on slow links.
 async function watch(){
   const video=$('video'),wait=ms=>new Promise(r=>setTimeout(r,ms));
   let shown;

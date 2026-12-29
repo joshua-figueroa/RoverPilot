@@ -1,11 +1,4 @@
-// ESP32-CAM: phone drive page, live video, and command link to the Mega.
-//
-// Creates its own Wi-Fi network (see secrets.h) and serves the drive page at
-// http://192.168.4.1. Commands arrive over a WebSocket and are passed to the
-// Mega as they come in, never repeated, so if the phone goes quiet the Mega's
-// 300 ms timeout stops the car.
-//
-// Wiring: IO13 -> Mega pin 19 (RX1), and GND -> GND.
+// IO13 drives Mega RX1 (19). Never replay commands across a link loss.
 // Do not connect Mega pin 18 (TX1) here without a level shifter: it is 5 V.
 #include <WiFi.h>
 #include <esp_http_server.h>
@@ -16,7 +9,7 @@
 
 const int LINK_TX = 13;  // 16 and 17 belong to the camera board's memory
 const int FLASH_LED = 4;
-const uint32_t DRIVER_IDLE_MS = 1500;  // another phone may take over after this
+const uint32_t DRIVER_IDLE_MS = 1500;
 const size_t MAX_COMMAND = 11;         // "D -100 -100"
 
 // Only touched from the HTTP server task.
@@ -33,10 +26,9 @@ void sendToMega(const char *text) {
   }
 }
 
-// Cheap filter; the Mega does the strict check.
 bool looksValid(const char *text) {
-  if (strcmp(text, "S") == 0) return true;
-  return text[0] == 'D' && text[1] == ' ' && strspn(text + 2, "-0123456789 ") == strlen(text + 2);
+  if (strcmp(text, "S") == 0 || strcmp(text, "H") == 0) return true;
+  return (text[0] == 'D' || text[0] == 'P') && text[1] == ' ' && strspn(text + 2, "-0123456789 ") == strlen(text + 2);
 }
 
 esp_err_t reply(httpd_req_t *req, const char *text) {
@@ -48,7 +40,7 @@ esp_err_t reply(httpd_req_t *req, const char *text) {
 }
 
 esp_err_t handleSocket(httpd_req_t *req) {
-  if (req->method == HTTP_GET) return ESP_OK;  // handshake finished
+  if (req->method == HTTP_GET) return ESP_OK;
 
   char text[MAX_COMMAND + 1] = "";
   httpd_ws_frame_t frame = {};
