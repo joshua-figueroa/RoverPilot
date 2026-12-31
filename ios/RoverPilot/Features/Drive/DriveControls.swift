@@ -139,6 +139,26 @@ private struct ControlFace: View {
     }
 }
 
+struct DisconnectButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        Button(action: action) {
+            Text("Disconnect")
+                .font(.sign(24))
+                .offset(y: 3)
+                .foregroundStyle(Color.paper)
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+                .background(Color.ink.opacity(0.7), in: shape)
+                .overlay { shape.strokeBorder(Color.paper.opacity(0.45), lineWidth: 2) }
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct SpeedPicker: View {
     @Binding var speed: DriveController.Speed
 

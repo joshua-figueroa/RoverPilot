@@ -1,10 +1,13 @@
 import SwiftUI
 
 struct DriveView: View {
+    let disconnect: () -> Void
+
     @State private var controller: DriveController
     @Environment(\.scenePhase) private var scenePhase
 
-    init(rover: RoverConnection) {
+    init(rover: RoverConnection, disconnect: @escaping () -> Void) {
+        self.disconnect = disconnect
         _controller = State(initialValue: DriveController(rover: rover))
     }
 
@@ -51,6 +54,7 @@ struct DriveView: View {
             HStack {
                 SpeedPicker(speed: $controller.speed)
                 Spacer()
+                DisconnectButton(action: disconnect)
             }
         }
     }

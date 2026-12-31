@@ -11,7 +11,7 @@ struct ContentView: View {
             // Stays loaded behind the drive screen: a rebuilt RealityView can come back blank.
             LandingView(status: rover.status, model: model, isCovered: driving) { driving = true }
             if driving {
-                DriveView(rover: rover)
+                DriveView(rover: rover) { driving = false }  // leaving the screen stops the rover
             }
         }
         .statusBarHidden()
