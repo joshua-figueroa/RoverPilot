@@ -1,61 +1,31 @@
-//
-//  ContentView.swift
-//  RoverPilot
-//
-//  Created by Joshua Figueroa on 12/31/26.
-//
-
 import SwiftUI
-import SwiftData
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @State private var rover = RoverConnection()
+    @State private var model = RoverModel()
+    @State private var driving = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
-                }
-                .onDelete(perform: deleteItems)
+        ZStack {
+            // Stays loaded behind the drive screen: a rebuilt RealityView can come back blank.
+            LandingView(status: rover.status, model: model, isCovered: driving) { driving = true }
+            if driving {
+                DriveView { driving = false }
             }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
-        } detail: {
-            Text("Select an item")
         }
-    }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
+        .statusBarHidden()
+        .onChange(of: scenePhase, initial: true) {
+            if scenePhase == .active { rover.start() }
+            if scenePhase == .background { rover.stop() }
         }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
+        .onChange(of: driving) { model.isShown = !driving }
+        .onChange(of: rover.status) {
+            if rover.status != .connected { driving = false }
         }
     }
 }
 
-#Preview {
+#Preview(traits: .landscapeLeft) {
     ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
 }
