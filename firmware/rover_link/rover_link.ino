@@ -22,6 +22,7 @@ char lastText[MAX_COMMAND + 1] = "";
 void sendToMega(const char *text) {
   Serial2.print(text);
   Serial2.print('\n');
+  if (text[0] == 'L') return;  // the page repeats it, which would flood the log
   if (strcmp(text, lastText) != 0) {
     strlcpy(lastText, text, sizeof(lastText));
     Serial.printf("-> %s\n", text);
@@ -29,7 +30,8 @@ void sendToMega(const char *text) {
 }
 
 bool looksValid(const char *text) {
-  if (strcmp(text, "S") == 0 || strcmp(text, "H") == 0) return true;
+  for (const char *fixed : {"S", "H", "L 0", "L 1"})
+    if (strcmp(text, fixed) == 0) return true;
   return (text[0] == 'D' || text[0] == 'P') && text[1] == ' ' && strspn(text + 2, "-0123456789 ") == strlen(text + 2);
 }
 
