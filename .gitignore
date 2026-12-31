@@ -25,3 +25,6 @@ arduino_secrets.h
 
 # Xcode personal files
 xcuserdata/
+
+# Agent design notes and plans
+docs/superpowers/
