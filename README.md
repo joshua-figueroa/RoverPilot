@@ -2,12 +2,14 @@
 
 Drive a four-wheel rover from your phone, with live video. The rover creates its own Wi-Fi network and serves its own control page, so there is no app to install and no internet needed.
 
-One joystick drives and steers, and the other pans the camera. The page also has three speeds, a horn and a STOP button.
+The left joystick steers and the right one drives forward and back. A slider between them turns the camera. The page also has three speeds, a horn and a headlight switch.
+
+It starts with a welcome screen and runs in full screen. Safari on iPhone only allows that for Home Screen apps, so open the Share menu, tap **Add to Home Screen** and start RoverPilot from its icon.
 
 It is the next version of [Resurgence Rover](https://github.com/joshua-figueroa/resurgence-rover), which used a USB gamepad.
 
 <p align="center">
-  <img src="docs/drive-page.png" alt="Drive page with speed buttons, connection status and a STOP button along the top, and a camera pan joystick, horn button and drive joystick along the bottom, over a photo of a puppy and a golden-haired dog facing each other" width="640">
+  <img src="docs/drive-page.png" alt="Drive page with speed buttons, connection status and an exit full screen button along the top, and a steering joystick, horn and headlight buttons, camera slider and drive joystick along the bottom, over a photo of a puppy and a golden-haired dog facing each other" width="640">
   <br>
   <sub>The drive page, with a photo standing in for the live video.</sub>
 </p>
@@ -19,8 +21,8 @@ flowchart LR
   Phone -- Wi-Fi --> ESP32[ESP32-CAM] -- serial --> Mega[Arduino Mega] --> Shield[Motor shield] --> Motors[4 motors]
 ```
 
-- **ESP32-CAM** serves live video and the drive page and passes drive, camera pan and horn commands to the Mega.
-- **Arduino Mega** runs the motors, camera servo and horn, and decides when it is safe to move.
+- **ESP32-CAM** serves live video and the drive page and passes drive, camera pan, horn and headlight commands to the Mega.
+- **Arduino Mega** runs the motors, camera servo, horn and headlight, and decides when it is safe to move.
 
 ## Safety
 
@@ -39,8 +41,9 @@ Arduino Mega 2560, HW-130 motor shield (L293D), AI Thinker ESP32-CAM with OV2640
 | Rear left, rear right motors | M1, M2 |
 | Power bank output 1 | Mega USB |
 | Power bank output 2 (+, −) | Shield EXT_PWR (M+, GND) |
-| Camera pan servo signal | Mega 22 |
-| Horn signal | Mega 52 |
+| Camera pan servo | Shield Servo 1 (leave Servo 2 empty) |
+| Buzzer +, − | Mega 53, GND |
+| Headlight signal (not fitted yet) | Mega 52 |
 | ESP32-CAM IO13 | Mega 19 (RX1) |
 | ESP32-CAM GND | Mega GND |
 | ESP32-CAM 5V | Mega 5V |
@@ -51,7 +54,7 @@ The front is the camera end, opposite the Mega's USB port.
 > - Keep the shield's **PWR jumper off**.
 > - Leave **Mega pin 18** empty. Its 5 V signal can damage the ESP32.
 > - Disconnect the camera from the Mega before powering it from the USB adapter.
-> - Above 5 V motor power, set `MAX_PWM` to 200 in [`drive_logic.h`](firmware/rover_drive/drive_logic.h) first.
+> - Keep `MAX_PWM` at 200 in [`drive_logic.h`](firmware/rover_drive/drive_logic.h) for the 7.4 V battery. Use 255 only with 5 V motor power.
 
 ## Get started
 
@@ -61,16 +64,16 @@ Install [Arduino CLI](https://arduino.github.io/arduino-cli/), then the board to
 arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli core update-index
 arduino-cli core install arduino:avr esp32:esp32
-arduino-cli lib install "Adafruit Motor Shield library"
+arduino-cli lib install "Adafruit Motor Shield library" Servo
 ```
 
-Set your Wi-Fi password in `secrets.h`, which git ignores:
+Set your Wi-Fi and update passwords in `secrets.h`, which git ignores:
 
 ```sh
 cp firmware/rover_link/secrets.example.h firmware/rover_link/secrets.h
 ```
 
-Disconnect motor power before uploading. For the camera upload, use the 38-pin ESP32 dev board as a USB adapter. With USB unplugged and both boards disconnected from the rover, wire the following pins.
+Disconnect motor power before uploading. For the first camera upload, use the 38-pin ESP32 dev board as a USB adapter. Later ones can go [over Wi-Fi](#update-the-camera-over-wi-fi). With USB unplugged and both boards disconnected from the rover, wire the following pins.
 
 | Dev board | ESP32-CAM |
 |---|---|
@@ -87,6 +90,19 @@ arduino-cli compile --upload -p <esp32-port> --fqbn esp32:esp32:esp32cam firmwar
 ```
 
 After uploading, unplug USB, remove the IO0 jumper and disconnect the adapter. Reconnect the camera to the unpowered Mega using the hardware table above. Lift the wheels before powering on. Join the `RoverPilot` Wi-Fi on your phone and open `http://192.168.4.1`.
+
+### Update the camera over Wi-Fi
+
+The rover stops and the page disconnects during an update. Lift the wheels first, keep the power on until the camera restarts, and join the `RoverPilot` Wi-Fi on your computer.
+
+In the Arduino IDE, select the **AI Thinker ESP32-CAM** board and the `roverpilot` network port, then upload and enter `OTA_PASSWORD` from `secrets.h`. With Arduino CLI:
+
+```sh
+arduino-cli compile --fqbn esp32:esp32:esp32cam firmware/rover_link
+arduino-cli upload -p 192.168.4.1 --discovery-timeout 10s --fqbn esp32:esp32:esp32cam firmware/rover_link
+```
+
+If macOS asks, allow local network access and incoming connections. If an update is interrupted, the current version stays. If a new version resets before its Wi-Fi starts, the camera returns to the previous one. Keep the USB adapter for an update that starts Wi-Fi but breaks later updates.
 
 ## Development
 
@@ -112,9 +128,10 @@ One command per line at 115200 baud, from the ESP32 or over USB:
 | Command | Meaning |
 |---|---|
 | `D <throttle> <steer>` | Drive, each from -100 to 100. Forward and right are positive. |
-| `P <offset>` | Pan the camera, from -60 to 60. Moving the joystick right is positive. |
+| `P <offset>` | Pan the camera, from -60 to 60. Moving the slider right is positive. |
 | `H` | Sound the horn for 225 ms. Repeat to keep it on. |
-| `S` | Stop the motors and horn |
+| `L <0 or 1>` | Turn the headlight off or on |
+| `S` | Stop the motors and horn. The headlight stays as it is. |
 
 Send `D 0 0` once to unlock, then repeat `D` commands less than 300 ms apart.
 
