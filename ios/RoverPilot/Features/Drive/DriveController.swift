@@ -7,6 +7,14 @@ import Observation
 final class DriveController {
     enum Speed: Int {
         case slow = 40, mid = 70, fast = 100
+
+        var next: Self {
+            switch self {
+            case .slow: .mid
+            case .mid: .fast
+            case .fast: .slow
+            }
+        }
     }
 
     enum State {
@@ -48,6 +56,7 @@ final class DriveController {
     @ObservationIgnored private var hasGamepad = false
     @ObservationIgnored private var wasPadHorn = false
     @ObservationIgnored private var wasPadLight = false
+    @ObservationIgnored private var wasPadSpeed = false
     /// True while the right stick turns the camera, so letting go centres it once and then leaves the slider alone.
     @ObservationIgnored private var isPadTurningCamera = false
     @ObservationIgnored private var isPaused = false
@@ -123,6 +132,7 @@ final class DriveController {
             if wasPadHorn { isHornHeld = false }
             wasPadHorn = false
             wasPadLight = false
+            wasPadSpeed = false
             if isPadTurningCamera { pan = 0 }
             isPadTurningCamera = false
             return
@@ -145,6 +155,9 @@ final class DriveController {
         let light = pad.buttonB.isPressed
         if light, !wasPadLight, canUseLight { isLightOn.toggle() }
         wasPadLight = light
+        let nextSpeed = pad.buttonX.isPressed
+        if nextSpeed, !wasPadSpeed { speed = speed.next }
+        wasPadSpeed = nextSpeed
 
         let look = stick(pad.rightThumbstick.xAxis.value)
         if look != nil || isPadTurningCamera, pan != look ?? 0 { pan = look ?? 0 }

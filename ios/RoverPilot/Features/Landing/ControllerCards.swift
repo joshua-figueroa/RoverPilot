@@ -47,23 +47,21 @@ struct ControlsCard: View {
         let camera = pad?.rightThumbstick.sfSymbolsName ?? "r.joystick"
         let horn = pad?.buttonA.sfSymbolsName ?? "a.circle"
         let light = pad?.buttonB.sfSymbolsName ?? "b.circle"
+        let speed = pad?.buttonX.sfSymbolsName ?? "x.circle"
 
         SignCard(title: "Controls", close: close) {
-            VStack(spacing: 10) {
-                HStack(alignment: .top, spacing: 28) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        row(turn, "Turn", spoken: "Left stick, left and right")
-                        row(forward, "Forward", spoken: "Hold \(pad?.rightTrigger.localizedName ?? "R2")")
-                        row(reverse, "Reverse", spoken: "Hold \(pad?.leftTrigger.localizedName ?? "L2")")
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        row(camera, "Camera", spoken: "Right stick, left and right")
-                        row(horn, "Horn", spoken: "Hold \(pad?.buttonA.localizedName ?? "A")")
-                        row(light, "Light", spoken: "Press \(pad?.buttonB.localizedName ?? "B")")
-                    }
+            HStack(alignment: .top, spacing: 28) {
+                VStack(alignment: .leading, spacing: 8) {
+                    row(turn, "Turn", spoken: "Left stick, left and right")
+                    row(camera, "Camera", spoken: "Right stick, left and right")
+                    row(forward, "Forward", spoken: "Hold \(pad?.rightTrigger.localizedName ?? "R2")")
+                    row(reverse, "Reverse", spoken: "Hold \(pad?.leftTrigger.localizedName ?? "L2")")
                 }
-                Text("Speed stays on screen.")
-                    .font(.footnote.weight(.medium))
+                VStack(alignment: .leading, spacing: 8) {
+                    row(horn, "Horn", spoken: "Hold \(pad?.buttonA.localizedName ?? "A")")
+                    row(light, "Light", spoken: "Press \(pad?.buttonB.localizedName ?? "B")")
+                    row(speed, "Speed", spoken: "Press \(pad?.buttonX.localizedName ?? "X") for the next speed")
+                }
             }
         } buttons: {
             Button("Got it", action: close)

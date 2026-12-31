@@ -40,6 +40,7 @@ The iPhone app in [`ios`](ios) also works with a game controller.
 | Right stick | Turn the camera. It returns to centre on release |
 | Cross / A | Horn |
 | Circle / B | Light on or off |
+| Square / X | Next speed: slow, mid, fast |
 
 ## Safety
 

@@ -207,14 +207,6 @@ private struct IconFace<Icon: View>: View {
 }
 
 private extension DriveController.Speed {
-    var next: Self {
-        switch self {
-        case .slow: .mid
-        case .mid: .fast
-        case .fast: .slow
-        }
-    }
-
     var title: String {
         switch self {
         case .slow: "Slow"
