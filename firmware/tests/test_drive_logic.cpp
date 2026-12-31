@@ -21,8 +21,11 @@ static void parser() {
   CHECK(feed(p, "D 50 -20\n", c) == LINE_OK && !c.stop && c.throttle == 50 && c.steer == -20);
   CHECK(feed(p, "D -100 100\r\n", c) == LINE_OK && c.throttle == -100 && c.steer == 100);
   CHECK(feed(p, "S\n", c) == LINE_OK && c.stop);
+  CHECK(feed(p, "L 1\n", c) == LINE_LIGHT && p.lightOn);
+  CHECK(feed(p, "L 0\r\n", c) == LINE_LIGHT && !p.lightOn);
+  CHECK(feed(p, "P -60\n", c) == LINE_PAN && p.panOffset == -60);
   const char *bad[] = {"D 101 0\n", "D 0 -101\n", "D 50\n", "D 50 \n", "D  5 5\n", "D 5 5 5\n", "D 5x 5\n",
-                       "D - 5\n", "D 9999 0\n", "S1\n", "d 5 5\n", "X\n", "D 50 20 junk that is far too long\n"};
+                       "D - 5\n", "D 9999 0\n", "S1\n", "L\n", "L 2\n", "L 10\n", "L1\n", "P 61\n", "d 5 5\n", "X\n", "D 50 20 junk that is far too long\n"};
   for (const char *b : bad) CHECK(feed(p, b, c) == LINE_BAD);
   CHECK(feed(p, "\r\n", c) == LINE_NONE);
   CHECK(feed(p, "junk junk junk junk junk D 50 0\n", c) == LINE_BAD);

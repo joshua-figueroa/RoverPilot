@@ -4,7 +4,7 @@
 const uint32_t TIMEOUT_MS = 300;
 const int DEADBAND = 5;
 const int MIN_PWM = 90;
-const int MAX_PWM = 255;  // Reduce to 200 before switching motor power above 5 V.
+const int MAX_PWM = 200;  // For the 7.4 V battery. Use 255 only with 5 V motor power.
 const int RAMP_STEP = 4;          // percent per 10 ms tick, ~250 ms to full speed
 
 struct Command {
@@ -13,13 +13,14 @@ struct Command {
   int steer;
 };
 
-enum LineResult { LINE_NONE, LINE_OK, LINE_PAN, LINE_HORN, LINE_BAD };
+enum LineResult { LINE_NONE, LINE_OK, LINE_PAN, LINE_HORN, LINE_LIGHT, LINE_BAD };
 
 class LineParser {
  public:
   LineParser() : len_(0), overflow_(false) {}
 
   int panOffset = 0;
+  bool lightOn = false;
 
   LineResult push(char c, Command &out) {
     if (c == '\r') return LINE_NONE;
@@ -36,6 +37,10 @@ class LineParser {
     if (overflow) return LINE_BAD;
     if (!length) return LINE_NONE;
     if (length == 1 && buf_[0] == 'H') return LINE_HORN;
+    if (length == 3 && buf_[0] == 'L' && buf_[1] == ' ' && (buf_[2] == '0' || buf_[2] == '1')) {
+      lightOn = buf_[2] == '1';
+      return LINE_LIGHT;
+    }
     if (buf_[0] == 'P' && buf_[1] == ' ') {
       const char *p = buf_ + 2;
       if (!number(p, panOffset) || p != buf_ + length || panOffset < -60 || panOffset > 60)

@@ -3,7 +3,8 @@
 #include "drive_logic.h"
 
 // H repeats every 150 ms. Allow for jitter, then silence the horn on link loss.
-const int HORN_PIN = 52;
+const int HORN_PIN = 53;  // + of the 2-pin active buzzer
+const int HORN_IDLE = LOW;  // use HIGH if the buzzer sounds when it should be quiet
 const uint32_t HORN_MS = 225;
 bool hornOn = false;
 uint32_t lastHonk = 0;
@@ -11,14 +12,21 @@ uint32_t lastHonk = 0;
 void setHorn(bool on) {
   if (on) lastHonk = millis();
   hornOn = on;
-  digitalWrite(HORN_PIN, on ? HIGH : LOW);
+  digitalWrite(HORN_PIN, on ? !HORN_IDLE : HORN_IDLE);
 }
 
-Servo cameraPan;
-const int PAN_PIN = 22;
+// Drives a small LED through a resistor, or a transistor for anything brighter.
+const int HEADLIGHT_PIN = 52;
+
+// Shield versions differ on whether Servo 1 is pin 9 or 10, so drive both.
+// Leave the shield's other servo header empty.
+const int PAN_PINS[] = {9, 10};
+Servo cameraPan[2];
 void setPan(int offset) {
-  if (!cameraPan.attached()) cameraPan.attach(PAN_PIN, 1000, 2000);
-  cameraPan.writeMicroseconds(1500 - offset * 5);
+  for (int i = 0; i < 2; i++) {
+    if (!cameraPan[i].attached()) cameraPan[i].attach(PAN_PINS[i], 1000, 2000);
+    cameraPan[i].writeMicroseconds(1500 - offset * 5);
+  }
 }
 
 struct Wheel {
@@ -61,6 +69,7 @@ void readCommands(Stream &port, LineParser &parser) {
       if (c.stop) setHorn(false);
     } else if (r == LINE_HORN) setHorn(true);
     else if (r == LINE_PAN) setPan(parser.panOffset);
+    else if (r == LINE_LIGHT) digitalWrite(HEADLIGHT_PIN, parser.lightOn ? HIGH : LOW);
     else if (r == LINE_BAD) Serial.println(F("ERR"));
   }
 }
@@ -73,8 +82,9 @@ void reportState() {
 
 void setup() {
   applyMotors();
+  digitalWrite(HORN_PIN, HORN_IDLE);
   pinMode(HORN_PIN, OUTPUT);
-  digitalWrite(HORN_PIN, LOW);
+  pinMode(HEADLIGHT_PIN, OUTPUT);
   Serial.begin(115200);
   Serial1.begin(115200);
   pinMode(19, INPUT_PULLUP);  // keeps RX1 quiet while no ESP32 is connected
