@@ -37,7 +37,10 @@ arduino-cli compile --fqbn arduino:avr:mega firmware/rover_drive
 arduino-cli compile --fqbn esp32:esp32:esp32cam firmware/rover_link
 ```
 
-After editing `firmware/rover_link/page.html`, run `firmware/rover_link/build_page.sh`.
+After editing `page.html` or `rover_model.js` in `firmware/rover_link`, run `firmware/rover_link/build_page.sh`.
+
+The web page copies the look of the iOS app: same colours, lettering, signs, controls and 3D rover. When one changes,
+change the other.
 
 ## Safety rules, never weaken them
 
@@ -60,7 +63,8 @@ After editing `firmware/rover_link/page.html`, run `firmware/rover_link/build_pa
   the `ink`, `paper`, `night`, `horn` colours from `Design/Theme.swift`. No system alerts, no plain
   system-font pills, no stretched extra-bold system font.
 - Leave clear space beside the Dynamic Island.
-- The drive screen is left with the "Disconnect" button, which asks first. No close (X) button.
+- The drive screen is left with the exit icon (a door with an arrow) at the upper right, which asks first. No
+  close (X) button.
 
 ## Firmware
 

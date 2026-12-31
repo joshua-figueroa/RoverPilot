@@ -73,7 +73,7 @@ struct DriveView: View {
         ZStack(alignment: .top) {
             StatusSign(state: controller.state)
             HStack {
-                SpeedPicker(speed: $controller.speed)
+                SpeedButton(speed: $controller.speed)
                 Spacer()
                 DisconnectButton { isAskingToDisconnect = true }
             }

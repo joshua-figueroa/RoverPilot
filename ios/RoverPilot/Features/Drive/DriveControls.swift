@@ -146,56 +146,96 @@ struct DisconnectButton: View {
     let action: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         Button(action: action) {
-            Text("Disconnect")
-                .font(.sign(24))
-                .offset(y: 3)
-                .foregroundStyle(Color.paper)
-                .padding(.horizontal, 16)
-                .frame(height: 44)
-                .background(Color.ink.opacity(0.7), in: shape)
-                .overlay { shape.strokeBorder(Color.paper.opacity(0.45), lineWidth: 2) }
-                .contentShape(shape)
+            IconFace {
+                Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 22, weight: .semibold))
+            }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Disconnect")
     }
 }
 
-struct SpeedPicker: View {
+/// Each tap moves on to the next speed, and the needle shows which one it is.
+struct SpeedButton: View {
     @Binding var speed: DriveController.Speed
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(DriveController.Speed.allCases, id: \.self) { choice in
-                let isChosen = choice == speed
-                Button { speed = choice } label: {
-                    Text(choice.title)
-                        .font(.sign(24))
-                        .offset(y: 3)
-                        .foregroundStyle(isChosen ? Color.ink : Color.paper)
-                        .frame(width: 58, height: 44)
-                        .background(isChosen ? Color.paper : .clear)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(choice.title) speed")
-                .accessibilityAddTraits(isChosen ? .isSelected : [])
-            }
+        Button { speed = speed.next } label: { IconFace { SpeedGauge(speed: speed) } }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: speed)
+            .accessibilityLabel("Speed")
+            .accessibilityValue(speed.title)
+    }
+}
+
+/// Drawn here because the needle in Apple's gauge symbols is too small to read while driving.
+private struct SpeedGauge: View {
+    let speed: DriveController.Speed
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .trim(from: 0, to: 0.72)
+                .stroke(style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                .rotationEffect(.degrees(140.4))  // puts the gap at the bottom
+            Circle().frame(width: 5)
+            Capsule()
+                .frame(width: 2.6, height: 8)
+                .offset(y: -4)
+                .rotationEffect(speed.needle)
         }
-        .background(Color.ink.opacity(0.7))
-        .clipShape(.rect(cornerRadius: 14, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.paper.opacity(0.45), lineWidth: 2) }
-        .sensoryFeedback(.selection, trigger: speed)
+        .foregroundStyle(speed.color)
+        .frame(width: 24, height: 24)
+        .offset(y: 2)
+        .animation(.snappy(duration: 0.15), value: speed)
+    }
+}
+
+private struct IconFace<Icon: View>: View {
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        icon
+            .foregroundStyle(Color.paper)
+            .frame(width: 50, height: 50)
+            .background(Color.ink.opacity(0.7), in: shape)
+            .overlay { shape.strokeBorder(Color.paper.opacity(0.45), lineWidth: 2) }
+            .contentShape(shape)
     }
 }
 
 private extension DriveController.Speed {
+    var next: Self {
+        switch self {
+        case .slow: .mid
+        case .mid: .fast
+        case .fast: .slow
+        }
+    }
+
     var title: String {
         switch self {
         case .slow: "Slow"
         case .mid: "Mid"
         case .fast: "Fast"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .slow: .horn
+        case .mid: Color(red: 1.00, green: 0.59, blue: 0.20)
+        case .fast: Color(red: 1.00, green: 0.32, blue: 0.28)
+        }
+    }
+
+    var needle: Angle {
+        switch self {
+        case .slow: .degrees(-60)
+        case .mid: .zero
+        case .fast: .degrees(60)
         }
     }
 }

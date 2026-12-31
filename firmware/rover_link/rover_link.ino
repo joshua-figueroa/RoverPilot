@@ -74,6 +74,12 @@ esp_err_t handlePage(httpd_req_t *req) {
   return httpd_resp_send(req, PAGE, HTTPD_RESP_USE_STRLEN);
 }
 
+// Lets the welcome screen see that the rover is there without taking control of it.
+esp_err_t handleHi(httpd_req_t *req) {
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  return httpd_resp_sendstr(req, "hi");
+}
+
 void onClose(httpd_handle_t, int fd) {
   if (fd == driverFd) {
     driverFd = -1;
@@ -118,6 +124,11 @@ void setup() {
     page.method = HTTP_GET;
     page.handler = handlePage;
     httpd_register_uri_handler(driveServer, &page);
+    httpd_uri_t hi = {};
+    hi.uri = "/hi";
+    hi.method = HTTP_GET;
+    hi.handler = handleHi;
+    httpd_register_uri_handler(driveServer, &hi);
     httpd_uri_t socket = {};
     socket.uri = "/ws";
     socket.method = HTTP_GET;

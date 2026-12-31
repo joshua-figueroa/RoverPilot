@@ -2,16 +2,20 @@
 
 Drive a four-wheel rover from your phone, with live video. The rover creates its own Wi-Fi network and serves its own control page, so there is no app to install and no internet needed.
 
-The left joystick steers and the right one drives forward and back. Steering works like a car: it does nothing on its own and curves the rover while it drives. A slider between them turns the camera. The page also has three speeds, a horn and a headlight switch.
+The left joystick steers and the right one drives forward and back. Steering works like a car: it does nothing on its own and curves the rover while it drives. A slider between them turns the camera. The page also has a horn and a headlight switch.
 
-It starts with a welcome screen and runs in full screen. Safari on iPhone only allows that for Home Screen apps, so open the Share menu, tap **Add to Home Screen** and start RoverPilot from its icon.
+The gauge at the upper left sets the speed. Each tap moves on to the next one: slow (yellow), mid (orange), fast (red). The door icon at the upper right asks first, then disconnects and frees the rover for another phone. The button below it leaves full screen, which also stops the rover.
+
+The page looks like the iPhone app. Its start screen turns yellow and the rover wakes up once the real one answers, and you can turn the rover with a finger. It runs in full screen. Safari on iPhone only allows that for Home Screen apps, so open the Share menu, tap **Add to Home Screen** and start RoverPilot from its icon.
 
 It is the next version of [Resurgence Rover](https://github.com/joshua-figueroa/resurgence-rover), which used a USB gamepad.
 
 <p align="center">
-  <img src="docs/drive-page.png" alt="Drive page with speed buttons, connection status and an exit full screen button along the top, and a steering joystick, horn and headlight buttons, camera slider and drive joystick along the bottom, over a photo of a puppy and a golden-haired dog facing each other" width="640">
+  <img src="docs/start-page.png" alt="Yellow start screen with the RoverPilot name, the words Rover connected, a Start driving button and a 3D rover with a capybara driver on a turntable" width="640">
   <br>
-  <sub>The drive page, with a photo standing in for the live video.</sub>
+  <img src="docs/drive-page.png" alt="Drive page with a speed gauge, connection status, and disconnect and exit full screen buttons along the top, and a steering joystick, horn and headlight buttons, camera slider and drive joystick along the bottom, over a photo of a puppy and a golden-haired dog facing each other" width="640">
+  <br>
+  <sub>The start screen and the drive page, with a photo standing in for the live video.</sub>
 </p>
 
 ## How it works
@@ -125,7 +129,7 @@ If macOS asks, allow local network access and incoming connections. If an update
 | [`firmware/rover_link`](firmware/rover_link) | ESP32-CAM code: Wi-Fi, video, drive page and command link |
 | [`firmware/tests`](firmware/tests) | Tests for the safety rules |
 
-After editing [`page.html`](firmware/rover_link/page.html), run `firmware/rover_link/build_page.sh` and upload the ESP32 again.
+After editing [`page.html`](firmware/rover_link/page.html) or [`rover_model.js`](firmware/rover_link/rover_model.js), the 3D rover on its start screen, run `firmware/rover_link/build_page.sh` and upload the ESP32 again.
 
 Run the tests on your computer:
 

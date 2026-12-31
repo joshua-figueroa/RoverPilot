@@ -2,110 +2,198 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>RoverPilot</title>
+<meta name="theme-color" content="#213850">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RoverPilot">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
+/* The same colours and lettering as Theme.swift in the app. */
+:root{--ink:#14171a;--paper:#edf2f2;--night:#213850;--horn:#ffcf63;--line:#edf2f273;--glass:#14171ab3;--sign:"DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif-condensed,sans-serif;--drop:.13em;--fit:1}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#14171a;color:#eef1f3;font:600 17px system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:var(--ink);color:var(--paper);font:500 15px/1.35 -apple-system,system-ui,sans-serif}
+html.asleep,.asleep body{background:var(--night)}
+html.awake,.awake body{background:var(--horn)}
 [hidden]{display:none!important}
-#app{--w:100vw;--h:100vh;--low:max(16px,env(safe-area-inset-bottom));--side:max(20px,env(safe-area-inset-left),env(safe-area-inset-right));--short:var(--h);--long:var(--w);--pad:min(calc(var(--short) - 104px),210px,calc(var(--long)/2 - var(--side) - 114px));position:fixed;top:0;left:0;width:var(--w);height:var(--h)}
+button{border:0;padding:0;background:none;color:inherit;font:inherit;touch-action:none}
+:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+.sign :focus-visible,.awake #welcome :focus-visible{outline-color:var(--ink)}
+h1,h2,.key,#text,#middle button{font-family:var(--sign);font-weight:700;line-height:1}
+/* This lettering sits high in its line. */
+h1,h2,.key span,#text,#middle span{padding-top:var(--drop)}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+#app{--w:100vw;--h:100vh;--low:max(16px,env(safe-area-inset-bottom));--side:max(20px,env(safe-area-inset-left),env(safe-area-inset-right));--short:var(--h);--long:var(--w);--head:104px;--pad:min(calc(var(--short) - var(--head)),176px,calc(var(--long)/2 - var(--side) - 114px));position:fixed;top:0;left:0;width:var(--w);height:var(--h);background:var(--ink)}
 @supports(height:100dvh){#app{--w:100dvw;--h:100dvh}}
+/* Leaves room above the drive joystick for the second button. */
+#app.full{--head:156px}
 /* Rotate the controls when Safari cannot lock landscape. */
 @media(orientation:portrait){
 #app{--side:max(20px,env(safe-area-inset-top),env(safe-area-inset-bottom));--low:16px;--short:var(--w);--long:var(--h);width:var(--h);height:var(--w);left:100%;transform-origin:0 0;transform:rotate(90deg)}
 }
 #video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 
-#top{position:absolute;top:12px;left:var(--side);right:var(--side);display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
-#speeds{justify-self:start;display:grid;grid-template-columns:repeat(3,58px);border:2px solid #4a545b;border-radius:12px;overflow:hidden;background:#14171acc}
-#status{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:6px 14px;border-radius:12px;background:#14171acc;text-align:center}
-#status i{flex:none;width:12px;height:12px;border-radius:50%;background:#e5484d}
-.ok #status i{background:#3dd68c}
-.wait #status i{background:#ffb224}
-button{border:0;color:#eef1f3;font:inherit;touch-action:none}
-#speeds button{height:46px;background:none}
-#speeds button[aria-pressed=true]{background:#eef1f3;color:#14171a}
-#exit{justify-self:end;display:grid;place-items:center;width:50px;height:50px;border:2px solid #4a545b;border-radius:12px;background:#14171acc}
+#top{position:absolute;top:16px;left:var(--side);right:var(--side);display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
+/* Quiet while all is well, and a yellow warning sign when it is not. */
+#status{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:14px;background:var(--glass);font-size:24px;text-align:center}
+#status i{width:10px;height:10px;border-radius:50%;background:#30d158}
+#status svg{display:none}
+.wait #status,.warn #status{background:var(--horn);border-color:var(--ink);color:var(--ink)}
+.wait #status i,.warn #status i{display:none}
+.wait #status svg,.warn #status svg{display:block}
+#leave{justify-self:end;display:grid;gap:10px}
+#top button{display:grid;place-items:center;width:50px;height:50px;border:2px solid var(--line);border-radius:14px;background:var(--glass)}
+#speed{transition:color .15s}
+#speed[data-speed="40"]{color:var(--horn)}
+#speed[data-speed="70"]{color:#ff9633}
+#speed[data-speed="100"]{color:#ff5247}
+#needle{transform-origin:12px 15.5px;transition:transform .15s}
+[data-speed="40"] #needle{transform:rotate(-60deg)}
+[data-speed="100"] #needle{transform:rotate(60deg)}
 
-#middle{position:absolute;bottom:var(--low);left:calc(var(--side) + var(--pad) + 16px);right:calc(var(--side) + var(--pad) + 16px);display:grid;grid-template-columns:repeat(2,minmax(0,110px));justify-content:center;gap:12px}
-#middle button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:54px;border-radius:14px;font-size:13px;font-weight:750}
-#middle button:disabled{opacity:.55}
-#honk{background:#ffce63;color:#231d10}
-#honk[aria-pressed=true]{background:#fff1be;box-shadow:0 0 0 4px #ffce6366}
-#light{background:#14171acc;box-shadow:inset 0 0 0 2px #6b767e}
-#light[aria-pressed=true]{background:#eef1f3;color:#14171a;box-shadow:0 0 0 4px #eef1f366}
-#pan{grid-column:1/-1;justify-self:center;position:relative;width:100%;max-width:300px;height:52px;border-radius:26px;background:#1f242899;border:2px solid #6b767e;touch-action:none}
-#pan:before{content:"";position:absolute;left:24px;right:24px;top:calc(50% - 2px);height:4px;border-radius:2px;background:#6b767e}
-#pan:after{content:"";position:absolute;left:calc(50% - 1px);top:8px;bottom:8px;width:2px;background:#6b767e}
-#pan .knob{display:grid;place-items:center;width:44px;margin:-22px;z-index:1;color:#14171a}
-.pad{position:absolute;bottom:var(--low);width:var(--pad);aspect-ratio:1;border-radius:50%;background:#1f242899;border:2px solid #6b767e;touch-action:none}
+#middle{position:absolute;bottom:var(--low);left:calc(var(--side) + var(--pad) + 16px);right:calc(var(--side) + var(--pad) + 16px);display:grid;grid-template-columns:repeat(2,minmax(0,134px));justify-content:center;gap:12px}
+#middle button{display:flex;align-items:center;justify-content:center;gap:8px;height:54px;border:2px solid var(--line);border-radius:16px;font-size:26px}
+#middle button:disabled{opacity:.5}
+#honk{background:var(--horn);color:var(--ink)}
+#honk[aria-pressed=true]{filter:brightness(1.15);transform:scale(.96)}
+#light{background:var(--glass)}
+#light[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+#light[aria-pressed=true] .lamp{fill:currentColor}
+#pan{grid-column:1/-1;position:relative;height:52px;border-radius:26px;background:#14171a8c;border:2px solid var(--line);touch-action:none}
+#pan:before{content:"";position:absolute;left:24px;right:24px;top:calc(50% - 2px);height:4px;border-radius:2px;background:#edf2f259}
+#pan:after{content:"";position:absolute;left:calc(50% - 1px);top:12px;bottom:12px;width:2px;background:#edf2f259}
+#pan .knob{display:grid;place-items:center;width:44px;margin:-22px;z-index:1;color:var(--ink)}
+.pad{position:absolute;bottom:var(--low);width:var(--pad);aspect-ratio:1;border-radius:50%;background:#14171a8c;box-shadow:inset 0 0 0 2px var(--line);touch-action:none}
 #steer{left:var(--side)}
 #drive{right:var(--side)}
-.pad:before{content:"";position:absolute;background:#6b767e;border-radius:2px}
-#drive:before{left:calc(50% - 2px);top:12%;bottom:12%;width:4px}
-#steer:before{top:calc(50% - 2px);left:12%;right:12%;height:4px}
-.knob{position:absolute;left:50%;top:50%;width:36%;aspect-ratio:1;margin:-18%;border-radius:50%;background:#8b969e;pointer-events:none}
-.ok .knob{background:#eef1f3}
+.pad:before{content:"";position:absolute;background:#edf2f259;border-radius:2px}
+#drive:before{left:calc(50% - 2px);top:13%;bottom:13%;width:4px}
+#steer:before{top:calc(50% - 2px);left:13%;right:13%;height:4px}
+.knob{position:absolute;left:50%;top:50%;width:36%;aspect-ratio:1;margin:-18%;border-radius:50%;background:var(--paper);pointer-events:none}
+.pad:not(.held) .knob{transition:transform .15s}
+/* Lights up while it is moving the rover. */
+.ok .pad.moving{box-shadow:inset 0 0 0 4px var(--horn)}
+.ok .pad.moving .knob{background:var(--horn)}
 
-#welcome{position:fixed;inset:0;z-index:2;display:grid;overflow:auto;padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:#14171ae6;touch-action:pan-y}
-#card{margin:auto;width:100%;max-width:440px;padding:22px 24px;border:2px solid #4a545b;border-radius:20px;background:#1f2428;font-weight:500;font-size:16px;line-height:1.4}
-#card h1{margin:0 0 4px;font-size:26px;line-height:1.2}
-#card p{margin:0 0 12px;color:#c3cbd0}
-#card ul,#card ol{margin:0 0 16px;padding-left:20px}
-#card li{margin:3px 0}
-#card button{display:block;width:100%;height:52px;margin-top:10px;border-radius:14px;font-weight:700;touch-action:manipulation}
-@media(max-height:480px){#card{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center;max-width:640px}#card ul{margin-bottom:0}}
-#enter{background:#eef1f3;color:#14171a}
-#skip{background:#4a545b}
+/* A chunky key that sinks when pressed. */
+.key{--face:#2b333b;--edge:var(--ink);height:54px;margin-bottom:6px;padding:0 22px;border-radius:16px;background:var(--face);color:var(--paper);box-shadow:0 6px var(--edge);font-size:32px;white-space:nowrap;touch-action:manipulation;transition:transform .12s,box-shadow .12s}
+.key.second{--face:#406385;--edge:#12212f}
+.key span{display:block}
+.key:active{transform:translateY(6px);box-shadow:0 0 var(--edge)}
+.key:disabled{transform:translateY(3px);background:#edf2f21f;color:#edf2f299;box-shadow:none}
+
+/* A yellow road sign over a dimmed screen. */
+.cover{position:absolute;inset:0;z-index:3;display:grid;place-items:center;overflow:auto;padding:12px;background:var(--glass);touch-action:pan-y;animation:arrive .2s ease-out}
+.sign{position:relative;padding:24px 32px 18px;border-radius:28px;background:var(--horn);color:var(--ink);text-align:center;animation:drop .2s ease-out}
+.sign:before{content:"";position:absolute;inset:7px;border:3px solid var(--ink);border-radius:21px;pointer-events:none}
+.sign h2{margin:0;font-size:46px}
+#ask h2{font-size:52px}
+.sign p{margin:0 0 18px}
+.sign .keys{justify-content:center}
+.keys{display:flex;flex-wrap:wrap;gap:8px 14px}
+.sign ul{display:grid;grid-template-columns:auto auto;gap:10px 28px;margin:8px 0 10px;padding:0;list-style:none;text-align:left}
+.sign ul li{display:flex;align-items:center;gap:12px}
+.sign ol{max-width:400px;margin:6px 0 18px;padding-left:22px;text-align:left}
+.sign ol li{margin:8px 0}
+.sign li::marker{font-weight:700}
+@keyframes arrive{from{opacity:0}}
+@keyframes drop{from{transform:scale(1.08)}}
+
+#welcome{position:fixed;inset:0;z-index:2;display:flex;align-items:center;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) calc(32px + env(safe-area-inset-left));background:var(--night);color:var(--paper);transition:background .5s ease-out,color .5s ease-out}
+.awake #welcome{background:var(--horn);color:var(--ink)}
+#words{flex:none;position:relative;z-index:1}
+#stage{flex:none;height:min(100%,calc((100vw - 410px - env(safe-area-inset-left) - env(safe-area-inset-right))/.85));aspect-ratio:.85;margin:auto;touch-action:none}
+h1{margin:0 0 0 -4px;font-size:calc(clamp(70px,min(27vh,13vw),118px)*var(--fit))}
+#state{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600}
+.more{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600;touch-action:manipulation}
+.links{display:flex;gap:24px}
+#words .keys{margin-top:8px}
+.looking #state svg path{animation:wave 1.2s infinite}
+.looking #state svg path:nth-child(2){animation-delay:.2s}
+.looking #state svg path:nth-child(3){animation-delay:.4s}
+@keyframes wave{50%{opacity:.3}}
+@media(orientation:portrait){
+#welcome{flex-direction:column-reverse;justify-content:center;gap:12px;padding:env(safe-area-inset-top) 24px calc(24px + env(safe-area-inset-bottom))}
+#stage{width:min(100%,50vh);height:auto;aspect-ratio:.95;margin:0 auto}
+#words{align-self:stretch}
+h1{font-size:calc(min(28vw,132px)*var(--fit))}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head>
-<body class="wait"><div id="app">
+<body class="wait"><div id="app" inert>
 <canvas id="video"></canvas>
 <div id="top">
-<div id="speeds" role="group" aria-label="Speed"><button data-speed="40">Slow</button><button data-speed="70" aria-pressed="true">Mid</button><button data-speed="100">Fast</button></div>
-<div id="status" role="status"><i></i><span id="text">Connecting</span></div>
+<button id="speed" data-speed="70" aria-label="Speed: mid">
+<svg width="28" height="28" viewBox="0 0 24 24" stroke-width="2.2" aria-hidden="true"><path d="M5 20a9 9 0 1 1 14 0"/><path id="needle" d="M12 15.5V8.8"/><circle cx="12" cy="15.5" r="1" fill="currentColor"/></svg></button>
+<div id="status" role="status"><i></i><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 22 20.5H2z"/><path stroke="#ffcf63" d="M12 10v4M12 17.2v.1"/></svg><span id="text">Connecting</span></div>
+<div id="leave">
+<button id="disconnect" aria-label="Disconnect">
+<svg width="26" height="26" viewBox="0 0 24 24" stroke-width="2.2" aria-hidden="true"><path d="M14 7V5.5A2.5 2.5 0 0 0 11.5 3h-6A2.5 2.5 0 0 0 3 5.5v13A2.5 2.5 0 0 0 5.5 21h6a2.5 2.5 0 0 0 2.5-2.5V17M9 12h13M18.5 8.5 22 12l-3.5 3.5"/></svg></button>
 <button id="exit" aria-label="Exit full screen" hidden>
-<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6"/></svg></button>
+<svg width="22" height="22" viewBox="0 0 24 24" stroke-width="2.5" aria-hidden="true"><path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6"/></svg></button>
+</div>
 </div>
 <div class="pad" id="steer" aria-label="Steer left and right"><div class="knob"></div></div>
 <div id="middle">
 <button id="honk" aria-pressed="false" disabled>
-<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6M20 6q5 6 0 12"/></svg>HONK</button>
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9.5h4l5-4.5v14l-5-4.5H3z"/><path d="M16 9q2.5 3 0 6M19 6.5q5 5.5 0 11"/></svg><span>Horn</span></button>
 <button id="light" aria-pressed="false" disabled>
-<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5q-9 0-9 7t9 7zM17 7l4-1M17 12h4M17 17l4 1"/></svg>LIGHT</button>
+<svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><path class="lamp" d="M13 5h2.5a7 7 0 0 1 0 14H13q-2.5-7 0-14z"/><path d="M8 6H2M7 10H2M7 14H2M8 18H2"/></svg><span>Light</span></button>
 <div id="pan" aria-label="Turn camera"><div class="knob">
-<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></div></div>
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5" stroke="#edf2f2"/></svg></div></div>
 </div>
 <div class="pad" id="drive" aria-label="Drive forward and back"><div class="knob"></div></div>
-</div>
-<div id="welcome" role="dialog" aria-modal="true" aria-labelledby="hello"><div id="card">
-<div>
-<h1 id="hello">RoverPilot</h1>
-<p>Drive your rover and see what it sees.</p>
-<ul><li>Left joystick steers</li><li>Right joystick drives</li><li>Slider turns the camera</li></ul>
-</div>
-<div>
-<div id="iphone" hidden>
-<p>For full screen on iPhone:</p>
-<ol><li>Open Safari’s <b>Share</b> menu</li><li>Tap <b>Add to Home Screen</b></li><li>Open RoverPilot from its new icon</li></ol>
-</div>
-<button id="enter">Drive in full screen</button>
-<button id="skip" hidden>Drive in Safari for now</button>
-</div>
+<div class="cover" id="ask" role="dialog" aria-modal="true" aria-labelledby="asking" hidden><div class="sign">
+<h2 id="asking">Disconnect?</h2>
+<p>The rover has stopped and is waiting for you.</p>
+<div class="keys"><button class="key second" id="stay"><span>Keep driving</span></button><button class="key" id="go"><span>Disconnect</span></button></div>
 </div></div>
+</div>
+<main id="welcome" class="looking">
+<div id="words">
+<h1>RoverPilot</h1>
+<div role="status"><div id="state"></div><div id="detail"></div></div>
+<div class="links">
+<button class="more" id="addHome" hidden>
+<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H5v12h14V9h-3M12 15V2M8 5.5 12 2l4 3.5"/></svg>Full screen
+<svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><path d="m2 2 5 5-5 5"/></svg></button>
+<button class="more" id="howTo">
+<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>How to drive
+<svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><path d="m2 2 5 5-5 5"/></svg></button>
+</div>
+<div class="keys"><button class="key" id="enter" disabled><span>Start driving</span></button></div>
+</div>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="cover" id="controls" role="dialog" aria-modal="true" aria-labelledby="controlsTitle" hidden><div class="sign">
+<h2 id="controlsTitle">Controls</h2>
+<ul>
+<li><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><path d="M10 11l-3 3 3 3M18 11l3 3-3 3"/></svg>Left joystick turns</li>
+<li><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><path d="M11 10l3-3 3 3M11 18l3 3 3-3"/></svg>Right joystick drives</li>
+<li><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>Slider turns the camera</li>
+<li><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20a9 9 0 1 1 14 0M12 15.5 16 11"/></svg>Gauge sets the speed</li>
+</ul>
+<p>The rover only turns while it is driving.</p>
+<div class="keys"><button class="key" data-close><span>Got it</span></button></div>
+</div></div>
+<div class="cover" id="steps" role="dialog" aria-modal="true" aria-labelledby="stepsTitle" hidden><div class="sign">
+<h2 id="stepsTitle">Get full screen</h2>
+<ol><li>Open Safari’s Share menu.</li><li>Tap Add to Home Screen.</li><li>Open RoverPilot from its new icon.</li></ol>
+<div class="keys"><button class="key" data-close><span>Got it</span></button></div>
+</div></div>
+</main>
 <script>
 const $=id=>document.getElementById(id);
 const SEND_MS=50,LATE_MS=300,MAX_WAITING=4,VIDEO_LOST_MS=1000;
 const portrait=matchMedia('(orientation:portrait)');
-let started=false,ws,speed=70,blocked=false,waiting=0,lastOk=0,busy=false,lastFrame=0;
+let started=false,watching=false,asking=false,ws,speed=70,blocked=false,waiting=0,lastOk=0,busy=false,lastFrame=0;
 
 let pendingPan=null;
 // Moves along one axis. value runs from -1 to 1, with right and up positive.
 function control(id,{vertical=false,dead,reach,moved,released}){
   const pad=$(id),knob=pad.firstElementChild;
+  const mark=()=>{pad.classList.toggle('held',self.finger!==null);pad.classList.toggle('moving',self.finger!==null&&self.value!==0)};
   const self={value:0,finger:null,
     center(){self.value=0;knob.style.transform=''},
-    letGo(){self.finger=null;if(released)released(self)}
+    letGo(){self.finger=null;if(released)released(self);mark()}
   };
   function move(e){
     const r=pad.getBoundingClientRect();
@@ -116,6 +204,7 @@ function control(id,{vertical=false,dead,reach,moved,released}){
     const at=moved?self.value*far:v*far;
     knob.style.transform=vertical?'translateY('+-at+'px)':'translateX('+at+'px)';
     if(moved)moved(self.value);
+    mark();
   }
   function release(e){if(e.pointerId!==self.finger)return;self.letGo();if(!held())blocked=false}
   pad.addEventListener('pointerdown',e=>{if(self.finger!==null)return;self.finger=e.pointerId;pad.setPointerCapture(e.pointerId);move(e)});
@@ -177,17 +266,20 @@ function connect(){
 
 // Bound unacknowledged commands to prevent delayed motion.
 setInterval(()=>{
-  if(document.hidden)return;
+  if(document.hidden||!started||asking)return;
   const retry=()=>{const old=ws;ws=null;old.close();connect()};
   if(!ws||ws.readyState!==1){show('wait','Connecting');if(ws&&performance.now()-lastOk>4000)retry();return}
   const late=performance.now()-lastOk>LATE_MS;
   if(late&&held())blocked=true;
   if(lastFrame&&performance.now()-lastFrame>VIDEO_LOST_MS){lastFrame=0;if(held())blocked=true}
   if(performance.now()-lastOk>2000){retry();return}
+  // A frozen picture must not look live.
+  $('video').style.opacity=lastFrame?1:.3;
   if(busy)show('wait','Another phone is driving');
   else if(late)show('wait','Weak connection');
-  else if(blocked)show('wait','Let go of both joysticks to continue');
-  else show('ok',lastFrame?'Connected':'Connected, no video');
+  else if(blocked)show('wait','Let go of the controls');
+  else if(!lastFrame)show('ok warn','Connected, no video');
+  else show('ok','Connected');
   horn.disabled=late||busy||blocked;
   light.disabled=late||busy;
   if(horn.disabled)releaseHorn();
@@ -229,15 +321,16 @@ async function watch(){
   const video=$('video'),paint=video.getContext('2d'),wait=ms=>new Promise(r=>setTimeout(r,ms));
   let coming=null;
   for(;;){
-    if(document.hidden){lastFrame=0;coming=null;await wait(200);continue}
+    if(document.hidden||!started){lastFrame=0;coming=null;await wait(200);continue}
     const blob=await(coming||grab());
     // Ask for the next picture while this one is being shown.
     if(blob==='late'){coming=null;continue}
-    coming=blob&&!document.hidden?grab():null;
+    coming=blob&&started&&!document.hidden?grab():null;
     if(!blob){await wait(500);continue}
     // Decode first, then draw over the old picture. Swapping an img flashes black in Safari.
     try{
       const next=await createImageBitmap(blob);
+      if(!started){next.close();continue}
       if(video.width!==next.width||video.height!==next.height){video.width=next.width;video.height=next.height}
       paint.drawImage(next,0,0);
       next.close();
@@ -246,49 +339,141 @@ async function watch(){
   }
 }
 
-for(const b of document.querySelectorAll('#speeds button'))b.addEventListener('pointerdown',()=>{
-  speed=+b.dataset.speed;
-  for(const o of document.querySelectorAll('#speeds button'))o.setAttribute('aria-pressed',o===b);
+// Each tap moves on to the next speed, and the needle shows which one it is.
+const speeds=[[40,'slow'],[70,'mid'],[100,'fast']];
+$('speed').addEventListener('pointerdown',()=>{
+  const [next,name]=speeds[(speeds.findIndex(s=>s[0]===speed)+1)%speeds.length];
+  speed=next;
+  $('speed').dataset.speed=next;
+  $('speed').setAttribute('aria-label','Speed: '+name);
 });
 portrait.addEventListener('change',halt);
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)halt();else if(!ws)connect()});
 addEventListener('pagehide',halt);addEventListener('blur',halt);
 
-// Safari on iPhone has no full screen for pages, only for apps on the Home Screen.
+// Only Apple devices have this lettering. The one used instead is wider and sits lower in its line.
+if(!/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)){
+  document.documentElement.style.setProperty('--drop','0px');
+  document.documentElement.style.setProperty('--fit','.72');
+}
+
+// The welcome screen turns yellow and the rover wakes up once it answers.
 const welcome=$('welcome'),root=document.documentElement;
+const rover={awake:false,shown:true,run(){}};  // read by rover_model.js
+const wifi='<path d="M12 19v.1"/><path d="M8.500 15.500q3.500-3 7 0"/><path d="M5 12q7-6 14 0"/><path d="M1.500 8.500q10.500-9 21 0"/>'.replaceAll('.500','.5');
+const words={
+  looking:[wifi,'Looking for your rover','Turn the rover on and join its RoverPilot Wi-Fi.'],
+  lost:[wifi+'<path d="M3 21 21 3"/>','Rover not found','Turn the rover on and join its RoverPilot Wi-Fi.'],
+  found:['<circle cx="12" cy="12" r="10" fill="currentColor"/><path stroke="var(--horn)" d="m7.5 12.500 3 3 6-7"/>'.replace('.500','.5'),'Rover connected','Put it on the floor and you’re ready to go.']
+};
+let state='';
+function tell(next){
+  if(state===next)return;
+  state=next;
+  const [icon,title,detail]=words[next];
+  $('state').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" stroke-width="2.4" aria-hidden="true">'+icon+'</svg>'+title;
+  $('detail').textContent=detail;
+  welcome.className=next;
+  $('enter').disabled=next!=='found';
+  rover.awake=next==='found';
+  dress();
+}
+// Colours the whole page, so the edges Safari draws match as well.
+function dress(){
+  const look=welcome.hidden?'driving':state==='found'?'awake':'asleep';
+  root.className=look;
+  document.querySelector('meta[name=theme-color]').content={driving:'#14171a',awake:'#ffcf63',asleep:'#213850'}[look];
+}
+function showWelcome(on){
+  welcome.hidden=!on;
+  $('ask').hidden=true;asking=false;
+  $('app').inert=on;  // screen readers must not reach the controls behind it
+  rover.shown=on;
+  if(on)rover.run();
+  dress();
+}
+tell('looking');
+// Asking for a word never takes control of the rover, so another phone can keep driving.
+(async()=>{
+  let heard=0;
+  const began=performance.now();
+  for(;;){
+    if(!welcome.hidden&&!document.hidden){
+      const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),2500);
+      try{if((await fetch('/hi',{signal:abort.signal,cache:'no-store'})).ok)heard=performance.now()}catch{}
+      clearTimeout(timer);
+      if(heard&&performance.now()-heard<3000)tell('found');
+      else if(heard||performance.now()-began>3000)tell('lost');
+    }
+    await new Promise(r=>setTimeout(r,1000));
+  }
+})();
+
+// Safari on iPhone has no full screen for pages, only for apps on the Home Screen.
 const installed=navigator.standalone===true||matchMedia('(display-mode:standalone)').matches;
 const canFill=!installed&&document.fullscreenEnabled;
-if(!canFill){
-  $('enter').textContent='Start driving';
-  if(!installed&&/iPhone|iPod/.test(navigator.userAgent)){$('iphone').hidden=$('skip').hidden=false;$('enter').hidden=true}
-}
+$('addHome').hidden=canFill||installed||!/iPhone|iPod/.test(navigator.userAgent);
 function start(){
-  welcome.hidden=true;
+  showWelcome(false);
   if(started)return;
   started=true;
   connect();
-  watch();
+  // One video loop for good. It waits while disconnected, so a second one never starts.
+  if(!watching){watching=true;watch()}
+}
+// The rover stands still while the question covers the controls.
+function ask(){halt();asking=true;$('ask').hidden=false}
+function stay(){
+  $('ask').hidden=true;
+  if(!asking)return;
+  asking=false;waiting=0;lastOk=performance.now();
+}
+// Stops the rover, frees it for another phone and goes back to the welcome screen.
+function disconnect(){
+  halt();
+  send('L 0');
+  lightOn=false;light.setAttribute('aria-pressed',false);
+  horn.disabled=light.disabled=true;
+  started=false;
+  const old=ws;ws=null;
+  if(old)old.close();
+  // An old picture must not look live after the next start.
+  const video=$('video');video.width=video.width;lastFrame=0;
+  show('wait','Connecting');
+  showWelcome(true);
+  if(document.fullscreenElement)document.exitFullscreen();
 }
 // Lifting a finger off a joystick must not press a button that has just appeared under it.
-function onPress(id,run){
+function onPress(button,run){
   let began=false;
-  $(id).addEventListener('pointerdown',()=>{began=true});
-  $(id).addEventListener('click',e=>{if(began||e.detail===0)run();began=false});
+  button.addEventListener('pointerdown',()=>{began=true});
+  button.addEventListener('click',e=>{if(began||e.detail===0)run();began=false});
 }
-onPress('enter',async()=>{
+onPress($('enter'),async()=>{
   if(!canFill)return start();
-  try{await root.requestFullscreen({navigationUI:'hide'})}
-  catch{$('skip').textContent='Drive without full screen';$('skip').hidden=false;return}
-  try{await screen.orientation.lock('landscape')}catch{}
+  // Driving works without full screen too, so a refusal is no reason to stop here.
+  try{
+    await root.requestFullscreen({navigationUI:'hide'});
+    await screen.orientation.lock('landscape');
+  }catch{}
   start();
 });
-onPress('skip',start);
+onPress($('howTo'),()=>{$('controls').hidden=false});
+onPress($('addHome'),()=>{$('steps').hidden=false});
+for(const b of document.querySelectorAll('[data-close]'))onPress(b,()=>{b.closest('.cover').hidden=true});
+$('disconnect').addEventListener('click',ask);
+onPress($('stay'),stay);
+onPress($('go'),disconnect);
+addEventListener('keydown',e=>{if(e.key==='Escape'){stay();$('controls').hidden=$('steps').hidden=true}});
 $('exit').addEventListener('click',()=>document.exitFullscreen());
 // Leaving full screen by any route stops the rover and returns to the welcome screen.
 document.addEventListener('fullscreenchange',()=>{
   const full=!!document.fullscreenElement;
   $('exit').hidden=!full;
-  if(!full){halt();welcome.hidden=false}
+  $('app').classList.toggle('full',full);
+  if(!full){halt();showWelcome(true)}
 });
-</script></body></html>
+</script>
+<script src="rover_model.js"></script>
+</body></html>

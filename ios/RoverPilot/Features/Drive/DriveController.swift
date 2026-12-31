@@ -5,7 +5,7 @@ import Observation
 /// Turns the controls into commands. The timing and stop rules match the rover's own web page.
 @Observable
 final class DriveController {
-    enum Speed: Int, CaseIterable {
+    enum Speed: Int {
         case slow = 40, mid = 70, fast = 100
     }
 
