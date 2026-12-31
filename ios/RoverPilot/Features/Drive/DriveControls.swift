@@ -1,0 +1,183 @@
+import SwiftUI
+
+/// Moves along one axis and springs back when released.
+struct Joystick: View {
+    let axis: Axis
+    let size: CGFloat
+    @Binding var value: Double?
+
+    // Gesture state also resets when iOS cancels a touch, so a joystick can never stick.
+    @GestureState private var push: Double?
+
+    private static let deadZone = 0.12
+
+    var body: some View {
+        let reach = size * 0.32
+        let offset = (push ?? 0) * reach
+
+        ZStack {
+            Circle().fill(Color.ink.opacity(0.55))
+            Circle().strokeBorder(Color.paper.opacity(0.45), lineWidth: 2)
+            Capsule()
+                .fill(Color.paper.opacity(0.35))
+                .frame(width: axis == .horizontal ? size * 0.74 : 4, height: axis == .horizontal ? 4 : size * 0.74)
+            Circle()
+                .fill(Color.paper)
+                .frame(width: size * 0.36)
+                .offset(x: axis == .horizontal ? offset : 0, y: axis == .vertical ? -offset : 0)
+                .animation(push == nil ? .snappy(duration: 0.15) : nil, value: push)
+        }
+        .frame(width: size, height: size)
+        .contentShape(Circle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .updating($push) { touch, push, _ in
+                    let distance = axis == .horizontal ? touch.location.x - size / 2 : size / 2 - touch.location.y
+                    push = max(-1, min(1, distance / reach))
+                }
+        )
+        .onChange(of: push) { value = push.map { withDeadZone($0, Self.deadZone) } }
+        .onDisappear { value = nil }
+        .accessibilityElement()
+        .accessibilityLabel(axis == .horizontal ? "Steer left and right" : "Drive forward and back")
+    }
+}
+
+/// Turns the camera and stays where it is left.
+struct CameraSlider: View {
+    @Binding var value: Double
+
+    private static let deadZone = 0.06
+
+    var body: some View {
+        GeometryReader { space in
+            let reach = (space.size.width - 52) / 2
+            ZStack {
+                Capsule().fill(Color.ink.opacity(0.55))
+                Capsule().strokeBorder(Color.paper.opacity(0.45), lineWidth: 2)
+                Capsule().fill(Color.paper.opacity(0.35)).frame(height: 4).padding(.horizontal, 24)
+                Capsule().fill(Color.paper.opacity(0.35)).frame(width: 2, height: 24)
+                Circle()
+                    .fill(Color.paper)
+                    .frame(width: 44)
+                    .overlay { Image(systemName: "camera.fill").foregroundStyle(Color.ink) }
+                    .offset(x: value * reach)
+            }
+            .contentShape(Capsule())
+            .gesture(
+                DragGesture(minimumDistance: 0).onChanged { touch in
+                    let push = max(-1, min(1, (touch.location.x - space.size.width / 2) / reach))
+                    value = withDeadZone(push, Self.deadZone)
+                }
+            )
+        }
+        .frame(height: 52)
+        .accessibilityElement()
+        .accessibilityLabel("Turn camera")
+        .accessibilityValue(value == 0 ? "Centre" : "\(Int(abs(value * 60))) degrees \(value > 0 ? "right" : "left")")
+        .accessibilityAdjustableAction { value = max(-1, min(1, value + ($0 == .increment ? 0.25 : -0.25))) }
+    }
+}
+
+/// Sounds for as long as it is held.
+struct HornButton: View {
+    @Binding var isHeld: Bool
+
+    @GestureState private var isPressed = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        ControlFace(title: "Horn", icon: "speaker.wave.2.fill", fill: .horn, ink: .ink)
+            .brightness(isPressed ? 0.15 : 0)
+            .scaleEffect(isPressed ? 0.96 : 1)
+            .opacity(isEnabled ? 1 : 0.5)
+            .gesture(DragGesture(minimumDistance: 0).updating($isPressed) { _, pressed, _ in pressed = true })
+            .onChange(of: isPressed) { isHeld = isPressed && isEnabled }
+            .sensoryFeedback(.impact, trigger: isPressed) { _, pressed in pressed }
+            .accessibilityElement()
+            .accessibilityLabel("Horn")
+            .accessibilityAddTraits(.isButton)
+    }
+}
+
+struct LightButton: View {
+    @Binding var isOn: Bool
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            ControlFace(
+                title: "Light", icon: isOn ? "headlight.high.beam.fill" : "headlight.high.beam",
+                fill: isOn ? .paper : .ink.opacity(0.7), ink: isOn ? .ink : .paper
+            )
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.5)
+        .sensoryFeedback(.selection, trigger: isOn)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+private struct ControlFace: View {
+    let title: String
+    let icon: String
+    let fill: Color
+    let ink: Color
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.body.weight(.semibold))
+            Text(title).font(.sign(26)).offset(y: 3)
+        }
+        .foregroundStyle(ink)
+        .frame(maxWidth: .infinity, minHeight: 54)
+        .background(fill, in: shape)
+        .overlay { shape.strokeBorder(Color.paper.opacity(0.45), lineWidth: 2) }
+        .contentShape(shape)
+    }
+}
+
+struct SpeedPicker: View {
+    @Binding var speed: DriveController.Speed
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(DriveController.Speed.allCases, id: \.self) { choice in
+                let isChosen = choice == speed
+                Button { speed = choice } label: {
+                    Text(choice.title)
+                        .font(.sign(24))
+                        .offset(y: 3)
+                        .foregroundStyle(isChosen ? Color.ink : Color.paper)
+                        .frame(width: 58, height: 44)
+                        .background(isChosen ? Color.paper : .clear)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(choice.title) speed")
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+        }
+        .background(Color.ink.opacity(0.7))
+        .clipShape(.rect(cornerRadius: 14, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.paper.opacity(0.45), lineWidth: 2) }
+        .sensoryFeedback(.selection, trigger: speed)
+    }
+}
+
+private extension DriveController.Speed {
+    var title: String {
+        switch self {
+        case .slow: "Slow"
+        case .mid: "Mid"
+        case .fast: "Fast"
+        }
+    }
+}
+
+private func withDeadZone(_ push: Double, _ zone: Double) -> Double {
+    let past = max(0, abs(push) - zone) / (1 - zone)
+    return push < 0 ? -past : past
+}

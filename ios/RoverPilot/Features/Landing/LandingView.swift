@@ -70,16 +70,14 @@ struct LandingView: View {
                 .buttonStyle(GameButtonStyle())
                 .disabled(!connected)
             if !connected {
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
-                .font(.body.weight(.semibold))
-                .buttonStyle(.glass)
-                .controlSize(.large)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                Button("Open Settings", action: openSettings)
+                    .buttonStyle(GameButtonStyle(role: .secondary))
             }
         }
+    }
+
+    private func openSettings() {
+        openURL(URL(string: UIApplication.openSettingsURLString)!)
     }
 
     private var copy: (icon: String, title: String, detail: String) {

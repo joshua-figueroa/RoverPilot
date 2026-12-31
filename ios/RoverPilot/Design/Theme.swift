@@ -16,11 +16,19 @@ extension Font {
 
 // A chunky key that sinks when pressed.
 struct GameButtonStyle: ButtonStyle {
+    enum Role {
+        case primary, secondary
+    }
+
+    var role = Role.primary
+
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let depth: CGFloat = 6
+        let face = role == .primary ? Color(red: 0.17, green: 0.20, blue: 0.23) : Color(red: 0.25, green: 0.39, blue: 0.52)
+        let edge = role == .primary ? Color.ink : Color(red: 0.07, green: 0.13, blue: 0.19)
         let drop = !isEnabled ? depth / 2 : configuration.isPressed ? depth : 0
 
         configuration.label
@@ -28,12 +36,12 @@ struct GameButtonStyle: ButtonStyle {
             .fixedSize()
             .offset(y: 4)  // this font sits high in its line
             .foregroundStyle(isEnabled ? Color.paper : Color.paper.opacity(0.6))
-            .padding(.horizontal, 26)
+            .padding(.horizontal, 22)
             .frame(minHeight: 54)
-            .background(isEnabled ? Color(red: 0.17, green: 0.20, blue: 0.23) : Color.paper.opacity(0.12), in: shape)
+            .background(isEnabled ? face : Color.paper.opacity(0.12), in: shape)
             .offset(y: drop)
             .background {
-                if isEnabled { shape.fill(Color.ink).offset(y: depth) }
+                if isEnabled { shape.fill(edge).offset(y: depth) }
             }
             .padding(.bottom, depth)
             .contentShape(shape)

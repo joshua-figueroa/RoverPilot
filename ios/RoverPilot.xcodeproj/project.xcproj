@@ -39,6 +39,7 @@
         "DEVELOPMENT_TEAM": "4QN838772C",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "RoverPilot",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.games",
         "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "RoverPilot uses the rover's Wi-Fi to find it and drive it.",
