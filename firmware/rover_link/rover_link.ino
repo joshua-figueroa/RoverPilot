@@ -2,7 +2,6 @@
 // Do not connect Mega pin 18 (TX1) here without a level shifter: it is 5 V.
 #include <WiFi.h>
 #include <esp_http_server.h>
-#include <lwip/sockets.h>
 #include "camera.h"
 #include "page.h"
 #include "secrets.h"
@@ -73,12 +72,6 @@ esp_err_t handlePage(httpd_req_t *req) {
   return httpd_resp_send(req, PAGE, HTTPD_RESP_USE_STRLEN);
 }
 
-esp_err_t onOpen(httpd_handle_t, int fd) {
-  int on = 1;
-  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, sizeof(on));
-  return ESP_OK;
-}
-
 void onClose(httpd_handle_t, int fd) {
   if (fd == driverFd) {
     driverFd = -1;
@@ -107,13 +100,14 @@ void setup() {
   WiFi.mode(WIFI_AP);
   bool wifi = WiFi.softAP(AP_SSID, AP_PASSWORD);
   WiFi.setSleep(false);
+  WiFi.softAPbandwidth(WIFI_BW_HT20);  // narrower signal, less interference
 
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.max_open_sockets = 5;
   config.lru_purge_enable = true;
   config.recv_wait_timeout = 2;
   config.send_wait_timeout = 2;
-  config.open_fn = onOpen;
+  config.open_fn = sendAtOnce;
   config.close_fn = onClose;
   bool web = httpd_start(&driveServer, &config) == ESP_OK;
   if (web) {
