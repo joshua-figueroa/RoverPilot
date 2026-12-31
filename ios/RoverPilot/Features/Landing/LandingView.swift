@@ -77,7 +77,10 @@ struct LandingView: View {
     }
 
     private func openSettings() {
-        openURL(URL(string: UIApplication.openSettingsURLString)!)
+        // Apple has no public link to the main Settings screen, only to this app's own page, so that is the backup.
+        openURL(URL(string: "App-prefs:")!) { opened in
+            if !opened { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+        }
     }
 
     private var copy: (icon: String, title: String, detail: String) {
