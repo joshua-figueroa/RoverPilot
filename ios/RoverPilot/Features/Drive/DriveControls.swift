@@ -10,7 +10,7 @@ struct Joystick: View {
     // Gesture state also resets when iOS cancels a touch, so a joystick can never stick.
     @GestureState private var push: Double?
 
-    private static let deadZone = 0.12
+    static let deadZone = 0.12
 
     var body: some View {
         let reach = size * 0.32
@@ -200,7 +200,7 @@ private extension DriveController.Speed {
     }
 }
 
-private func withDeadZone(_ push: Double, _ zone: Double) -> Double {
+func withDeadZone(_ push: Double, _ zone: Double) -> Double {
     let past = max(0, abs(push) - zone) / (1 - zone)
     return push < 0 ? -past : past
 }

@@ -3,11 +3,14 @@ import SwiftUI
 struct LandingView: View {
     let status: RoverConnection.Status
     let model: RoverModel
+    let gamepad: GamepadInput
     /// Drops the text and buttons, so screen readers cannot reach them behind the drive screen.
     var isCovered = false
     let startDriving: () -> Void
 
+    @State private var card: ControllerCard?
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var connected: Bool { status == .connected }
 
@@ -17,7 +20,8 @@ struct LandingView: View {
                 if !isCovered {
                     title
                     message
-                        .padding(.bottom, 24)
+                    controllerLine
+                        .padding(.bottom, 12)
                     buttons
                 }
             }
@@ -33,7 +37,25 @@ struct LandingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(connected ? Color.ink : Color.paper)
         .background((connected ? Color.horn : Color.night).ignoresSafeArea())
+        .accessibilityHidden(card != nil)
+        .overlay {
+            if let card, !isCovered {
+                Group {
+                    switch card {
+                    case .pairing: PairingCard(close: { self.card = nil }, openSettings: openSettings)
+                    case .controls: ControlsCard(pad: gamepad.pad) { self.card = nil }
+                    }
+                }
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.08)))
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: card)
         .animation(.easeOut(duration: 0.5), value: connected)
+        // Shows the controls at the moment a controller connects, but never on top of the drive screen.
+        .onChange(of: gamepad.isConnected) {
+            card = gamepad.isConnected && !isCovered ? .controls : nil
+        }
+        .onChange(of: isCovered) { card = nil }
         .environment(\.colorScheme, connected ? .light : .dark)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .sensoryFeedback(.success, trigger: connected) { _, now in now }
@@ -62,6 +84,24 @@ struct LandingView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Says a controller is welcome, then that one is connected. Opens how to pair, then the controls.
+    private var controllerLine: some View {
+        Button {
+            card = gamepad.isConnected ? .controls : .pairing
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "gamecontroller.fill")
+                Text(gamepad.isConnected ? "Controller connected" : "Plays best with a controller")
+                Image(systemName: "chevron.right").font(.caption.weight(.bold))
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(gamepad.isConnected ? "Shows the controls" : "Shows how to pair one")
     }
 
     private var buttons: some View {
@@ -101,9 +141,9 @@ struct LandingView: View {
 }
 
 #Preview("Not found", traits: .landscapeLeft) {
-    LandingView(status: .notFound, model: RoverModel()) {}
+    LandingView(status: .notFound, model: RoverModel(), gamepad: GamepadInput()) {}
 }
 
 #Preview("Connected", traits: .landscapeLeft) {
-    LandingView(status: .connected, model: RoverModel()) {}
+    LandingView(status: .connected, model: RoverModel(), gamepad: GamepadInput()) {}
 }

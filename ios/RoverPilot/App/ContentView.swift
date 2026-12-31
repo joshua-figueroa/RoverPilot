@@ -3,15 +3,16 @@ import SwiftUI
 struct ContentView: View {
     @State private var rover = RoverConnection()
     @State private var model = RoverModel()
+    @State private var gamepad = GamepadInput()
     @State private var driving = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
             // Stays loaded behind the drive screen: a rebuilt RealityView can come back blank.
-            LandingView(status: rover.status, model: model, isCovered: driving) { driving = true }
+            LandingView(status: rover.status, model: model, gamepad: gamepad, isCovered: driving) { driving = true }
             if driving {
-                DriveView(rover: rover) { driving = false }  // leaving the screen stops the rover
+                DriveView(rover: rover, gamepad: gamepad) { driving = false }  // leaving the screen stops the rover
             }
         }
         .statusBarHidden()

@@ -1,4 +1,5 @@
 import Foundation
+import GameController
 import Observation
 
 /// Turns the controls into commands. The timing and stop rules match the rover's own web page.
@@ -41,8 +42,17 @@ final class DriveController {
     private static let videoLostAfter = Duration.seconds(1)
     private static let reconnectAfter = Duration.seconds(2)
     private static let maxWaiting = 4
+    /// How far the camera turns each time round while a shoulder button is held: side to side in about 1.5 seconds.
+    private static let panPerTurn = 2 / 1.5 * 0.05
 
     private let rover: RoverConnection
+    private let gamepad: GamepadInput
+    @ObservationIgnored private var hasGamepad = false
+    @ObservationIgnored private var wasPadHorn = false
+    @ObservationIgnored private var wasPadLight = false
+    /// Set when both shoulder buttons centred the camera. Clears once both are released, so letting go of one
+    /// first does not turn it again.
+    @ObservationIgnored private var isCentring = false
     @ObservationIgnored private var isPaused = false
     @ObservationIgnored private var isLinked = false
     @ObservationIgnored private var isBusy = false
@@ -60,8 +70,9 @@ final class DriveController {
 
     private var isHeld: Bool { steer != nil || throttle != nil }
 
-    init(rover: RoverConnection) {
+    init(rover: RoverConnection, gamepad: GamepadInput) {
         self.rover = rover
+        self.gamepad = gamepad
     }
 
     func run() async {
@@ -80,6 +91,7 @@ final class DriveController {
         isPaused = true
         isHornHeld = false
         isHornDue = false
+        wasPadHorn = false
         panToSend = nil
         rover.send("S")
     }
@@ -102,7 +114,57 @@ final class DriveController {
         lastReply = .now
     }
 
+    /// Copies the controller onto the same values the touch controls set, so every rule below applies to both.
+    private func readGamepad() {
+        guard let pad = gamepad.pad else {
+            guard hasGamepad else { return }
+            // It disconnected. Stop, and hand back to the joysticks on screen.
+            hasGamepad = false
+            steer = nil
+            throttle = nil
+            if wasPadHorn { isHornHeld = false }
+            wasPadHorn = false
+            wasPadLight = false
+            isCentring = false
+            return
+        }
+        hasGamepad = true
+
+        let steer = stick(pad.leftThumbstick.xAxis.value)
+        if steer != self.steer { self.steer = steer }
+        let throttle = stick(pad.rightThumbstick.yAxis.value)
+        if throttle != self.throttle { self.throttle = throttle }
+
+        let horn = pad.buttonA.isPressed
+        if horn != wasPadHorn {
+            wasPadHorn = horn
+            isHornHeld = horn
+        }
+        let light = pad.buttonB.isPressed
+        if light, !wasPadLight, canUseLight { isLightOn.toggle() }
+        wasPadLight = light
+
+        let left = pad.leftShoulder.isPressed
+        let right = pad.rightShoulder.isPressed
+        if left, right {
+            isCentring = true
+            if pan != 0 { pan = 0 }
+        } else if !left, !right {
+            isCentring = false
+        } else if !isCentring {
+            let next = max(-1, min(1, pan + (right ? Self.panPerTurn : -Self.panPerTurn)))
+            if next != pan { pan = next }
+        }
+    }
+
+    /// A stick never rests at exactly zero. Inside the dead zone it counts as released.
+    private func stick(_ value: Float) -> Double? {
+        let push = withDeadZone(Double(value), Joystick.deadZone)
+        return push == 0 ? nil : push
+    }
+
     private func step() {
+        readGamepad()
         let now = ContinuousClock.now
         if !isHeld { isBlocked = false }
         if video.isLive, now - video.lastPicture > Self.videoLostAfter {

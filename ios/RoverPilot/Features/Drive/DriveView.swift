@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DriveView: View {
+    let gamepad: GamepadInput
     let disconnect: () -> Void
 
     @State private var controller: DriveController
@@ -11,9 +12,10 @@ struct DriveView: View {
     /// The rover stands still while the app is not in front or the question covers the controls.
     private var isPaused: Bool { scenePhase != .active || isAskingToDisconnect }
 
-    init(rover: RoverConnection, disconnect: @escaping () -> Void) {
+    init(rover: RoverConnection, gamepad: GamepadInput, disconnect: @escaping () -> Void) {
+        self.gamepad = gamepad
         self.disconnect = disconnect
-        _controller = State(initialValue: DriveController(rover: rover))
+        _controller = State(initialValue: DriveController(rover: rover, gamepad: gamepad))
     }
 
     var body: some View {
@@ -24,12 +26,18 @@ struct DriveView: View {
                 VStack(spacing: 0) {
                     topBar
                     Spacer(minLength: 0)
+                    // A controller's sticks take over from the joysticks on screen.
+                    let showsJoysticks = !gamepad.isConnected
                     HStack(alignment: .bottom, spacing: 20) {
-                        Joystick(axis: .horizontal, size: stick, canDrive: controller.canDrive, value: $controller.steer)
+                        if showsJoysticks {
+                            Joystick(axis: .horizontal, size: stick, canDrive: controller.canDrive, value: $controller.steer)
+                        }
                         Spacer(minLength: 0)
                         middle
                         Spacer(minLength: 0)
-                        Joystick(axis: .vertical, size: stick, canDrive: controller.canDrive, value: $controller.throttle)
+                        if showsJoysticks {
+                            Joystick(axis: .vertical, size: stick, canDrive: controller.canDrive, value: $controller.throttle)
+                        }
                     }
                 }
             }
