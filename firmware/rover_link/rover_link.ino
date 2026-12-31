@@ -6,13 +6,16 @@
 #include "camera.h"
 #include "page.h"
 #include "secrets.h"
+#include "wifi_update.h"
 
 const int LINK_TX = 13;  // 16 and 17 belong to the camera board's memory
 const int FLASH_LED = 4;
 const uint32_t DRIVER_IDLE_MS = 1500;
 const size_t MAX_COMMAND = 11;         // "D -100 -100"
 
-// Only touched from the HTTP server task.
+httpd_handle_t driveServer = NULL;
+
+// Only touched from the HTTP server task, or after that server has stopped.
 int driverFd = -1;
 uint32_t lastCommand = 0;
 char lastText[MAX_COMMAND + 1] = "";
@@ -85,6 +88,14 @@ void onClose(httpd_handle_t, int fd) {
   close(fd);
 }
 
+// httpd_stop waits for the server task, so no drive command can follow the final stop.
+void stopRover() {
+  httpd_stop(driveServer);
+  sendToMega("S");
+  httpd_stop(videoServer);
+  esp_camera_deinit();
+}
+
 void setup() {
   Serial.begin(115200);
   Serial2.begin(115200, SERIAL_8N1, -1, LINK_TX);
@@ -104,26 +115,30 @@ void setup() {
   config.send_wait_timeout = 2;
   config.open_fn = onOpen;
   config.close_fn = onClose;
-  httpd_handle_t server = NULL;
-  bool web = httpd_start(&server, &config) == ESP_OK;
+  bool web = httpd_start(&driveServer, &config) == ESP_OK;
   if (web) {
     httpd_uri_t page = {};
     page.uri = "/";
     page.method = HTTP_GET;
     page.handler = handlePage;
-    httpd_register_uri_handler(server, &page);
+    httpd_register_uri_handler(driveServer, &page);
     httpd_uri_t socket = {};
     socket.uri = "/ws";
     socket.method = HTTP_GET;
     socket.handler = handleSocket;
     socket.is_websocket = true;
-    httpd_register_uri_handler(server, &socket);
+    httpd_register_uri_handler(driveServer, &socket);
   }
   bool video = startVideoServer();
+  startUpdates(OTA_PASSWORD, stopRover);
+  if (wifi) confirmUpdate();
   Serial.printf("rover_link wifi=%s web=%s camera=%s psram=%s video=%s http://%s\n",
                 wifi ? "ok" : "FAILED", web ? "ok" : "FAILED", camera ? "ok" : "FAILED",
                 psramFound() ? "yes" : "no", video ? "ok" : "FAILED",
                 WiFi.softAPIP().toString().c_str());
 }
 
-void loop() { delay(1000); }
+void loop() {
+  ArduinoOTA.handle();
+  delay(20);
+}

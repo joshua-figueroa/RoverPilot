@@ -31,7 +31,12 @@ inline bool startCamera() {
   c.fb_location = psram ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
   c.fb_count = psram ? 2 : 1;
   c.grab_mode = psram ? CAMERA_GRAB_LATEST : CAMERA_GRAB_WHEN_EMPTY;
-  return esp_camera_init(&c) == ESP_OK;
+  if (esp_camera_init(&c) != ESP_OK) return false;
+
+  // The driver caps auto gain at 8x, which is nearly black indoors at night.
+  sensor_t *sensor = esp_camera_sensor_get();
+  if (sensor->set_gainceiling(sensor, GAINCEILING_128X) != 0) Serial.println("camera gain cap not set");
+  return true;
 }
 
 inline esp_err_t handleFrame(httpd_req_t *req) {
@@ -56,6 +61,8 @@ inline esp_err_t handleFrame(httpd_req_t *req) {
   return err;
 }
 
+inline httpd_handle_t videoServer = NULL;
+
 inline bool startVideoServer() {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.server_port = 81;
@@ -64,11 +71,10 @@ inline bool startVideoServer() {
   config.max_open_sockets = 3;
   config.lru_purge_enable = true;
   config.send_wait_timeout = 2;
-  httpd_handle_t server = NULL;
-  if (httpd_start(&server, &config) != ESP_OK) return false;
+  if (httpd_start(&videoServer, &config) != ESP_OK) return false;
   httpd_uri_t frame = {};
   frame.uri = "/frame";
   frame.method = HTTP_GET;
   frame.handler = handleFrame;
-  return httpd_register_uri_handler(server, &frame) == ESP_OK;
+  return httpd_register_uri_handler(videoServer, &frame) == ESP_OK;
 }
