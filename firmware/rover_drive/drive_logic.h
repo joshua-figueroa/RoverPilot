@@ -130,13 +130,11 @@ struct Sides {
 
 inline int magnitude(int v) { return v < 0 ? -v : v; }
 
+// Steers like a car. The inner side slows down, so steering alone never moves the rover and the outer side
+// never goes above the throttle.
 inline Sides mix(int throttle, int steer) {
-  Sides s = {throttle + steer, throttle - steer};
-  int peak = magnitude(s.left) > magnitude(s.right) ? magnitude(s.left) : magnitude(s.right);
-  if (peak > 100) {
-    s.left = s.left * 100 / peak;
-    s.right = s.right * 100 / peak;
-  }
+  int inner = throttle * (100 - magnitude(steer)) / 100;
+  Sides s = {steer < 0 ? inner : throttle, steer > 0 ? inner : throttle};
   return s;
 }
 

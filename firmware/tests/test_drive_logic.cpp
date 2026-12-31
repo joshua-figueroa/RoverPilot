@@ -35,9 +35,14 @@ static void parser() {
 static void mixing() {
   Sides s = mix(100, 0);   CHECK(s.left == 100 && s.right == 100);
   s = mix(-60, 0);         CHECK(s.left == -60 && s.right == -60);
-  s = mix(0, 50);          CHECK(s.left == 50 && s.right == -50);
-  s = mix(50, -25);        CHECK(s.left == 25 && s.right == 75);
-  s = mix(100, 100);       CHECK(s.left == 100 && s.right == 0);
+  s = mix(0, 50);          CHECK(s.left == 0 && s.right == 0);  // steering alone never moves it
+  s = mix(0, -100);        CHECK(s.left == 0 && s.right == 0);
+  s = mix(50, 50);         CHECK(s.left == 50 && s.right == 25);
+  s = mix(50, -50);        CHECK(s.left == 25 && s.right == 50);
+  s = mix(-50, 50);        CHECK(s.left == -50 && s.right == -25);
+  s = mix(-50, -50);       CHECK(s.left == -25 && s.right == -50);
+  s = mix(40, 100);        CHECK(s.left == 40 && s.right == 0);  // never above the chosen speed
+  s = mix(100, -100);      CHECK(s.left == 0 && s.right == 100);
   s = mix(0, 0);           CHECK(s.left == 0 && s.right == 0);
 }
 

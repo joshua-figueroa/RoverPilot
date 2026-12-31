@@ -41,10 +41,10 @@ struct ControlsCard: View {
     let close: () -> Void
 
     var body: some View {
-        let leftStick = pad?.leftThumbstick.sfSymbolsName ?? "l.joystick"
-        let rightStick = pad?.rightThumbstick.sfSymbolsName ?? "r.joystick"
-        let left = pad?.leftShoulder.sfSymbolsName ?? "l1.button.roundedbottom.horizontal"
-        let right = pad?.rightShoulder.sfSymbolsName ?? "r1.button.roundedbottom.horizontal"
+        let turn = pad?.leftThumbstick.sfSymbolsName ?? "l.joystick"
+        let forward = pad?.rightTrigger.sfSymbolsName ?? "r2.button.roundedtop.horizontal"
+        let reverse = pad?.leftTrigger.sfSymbolsName ?? "l2.button.roundedtop.horizontal"
+        let camera = pad?.rightThumbstick.sfSymbolsName ?? "r.joystick"
         let horn = pad?.buttonA.sfSymbolsName ?? "a.circle"
         let light = pad?.buttonB.sfSymbolsName ?? "b.circle"
 
@@ -52,14 +52,14 @@ struct ControlsCard: View {
             VStack(spacing: 10) {
                 HStack(alignment: .top, spacing: 28) {
                     VStack(alignment: .leading, spacing: 8) {
-                        row([leftStick], "Steer", spoken: "Left stick, left and right")
-                        row([rightStick], "Drive", spoken: "Right stick, up and down")
-                        row([horn], "Horn", spoken: "Hold \(pad?.buttonA.localizedName ?? "A")")
+                        row(turn, "Turn", spoken: "Left stick, left and right")
+                        row(forward, "Forward", spoken: "Hold \(pad?.rightTrigger.localizedName ?? "R2")")
+                        row(reverse, "Reverse", spoken: "Hold \(pad?.leftTrigger.localizedName ?? "L2")")
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        row([left, right], "Turn camera", wide: true, spoken: "Hold a shoulder button")
-                        row([left, right], "Centre camera", wide: true, spoken: "Both shoulder buttons together", joined: true)
-                        row([light], "Light", wide: true, spoken: "Press \(pad?.buttonB.localizedName ?? "B")")
+                        row(camera, "Camera", spoken: "Right stick, left and right")
+                        row(horn, "Horn", spoken: "Hold \(pad?.buttonA.localizedName ?? "A")")
+                        row(light, "Light", spoken: "Press \(pad?.buttonB.localizedName ?? "B")")
                     }
                 }
                 Text("Speed stays on screen.")
@@ -71,18 +71,11 @@ struct ControlsCard: View {
         }
     }
 
-    private func row(_ symbols: [String], _ action: String, wide: Bool = false, spoken: String, joined: Bool = false) -> some View {
-        // Wide enough for its column's symbols, so the words line up.
-        let width: CGFloat = wide ? 76 : 30
-        return HStack(spacing: 10) {
-            HStack(spacing: 3) {
-                ForEach(Array(symbols.enumerated()), id: \.offset) { index, symbol in
-                    if joined, index > 0 { Text("+").font(.caption.weight(.bold)) }
-                    Image(systemName: symbol)
-                }
-            }
-            .font(.title3)
-            .frame(width: width, alignment: .leading)
+    private func row(_ symbol: String, _ action: String, spoken: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .frame(width: 38, height: 24)  // fits every symbol, so the words and rows line up
             Text(action)
         }
         .accessibilityElement()

@@ -42,21 +42,18 @@ final class DriveController {
     private static let videoLostAfter = Duration.seconds(1)
     private static let reconnectAfter = Duration.seconds(2)
     private static let maxWaiting = 4
-    /// How far the camera turns each time round while a shoulder button is held: side to side in about 1.5 seconds.
-    private static let panPerTurn = 2 / 1.5 * 0.05
 
     private let rover: RoverConnection
     private let gamepad: GamepadInput
     @ObservationIgnored private var hasGamepad = false
     @ObservationIgnored private var wasPadHorn = false
     @ObservationIgnored private var wasPadLight = false
-    /// Set when both shoulder buttons centred the camera. Clears once both are released, so letting go of one
-    /// first does not turn it again.
-    @ObservationIgnored private var isCentring = false
+    /// True while the right stick turns the camera, so letting go centres it once and then leaves the slider alone.
+    @ObservationIgnored private var isPadTurningCamera = false
     @ObservationIgnored private var isPaused = false
     @ObservationIgnored private var isLinked = false
     @ObservationIgnored private var isBusy = false
-    /// Set when it is not safe to go on. Clears once both joysticks are released.
+    /// Set when it is not safe to go on. Clears once steering and driving are both released.
     @ObservationIgnored private var isBlocked = false
     /// Commands the rover has not answered. Limited, so old commands never pile up and move it late.
     @ObservationIgnored private var waiting = 0
@@ -66,7 +63,9 @@ final class DriveController {
     /// A press that has not been sent yet, so even a quick tap sounds.
     @ObservationIgnored private var isHornDue = false
     @ObservationIgnored private var isExtraTurn = true
+    /// The newest camera angle. It waits here until the link is good, so the camera cannot stay off centre.
     @ObservationIgnored private var panToSend: Int?
+    @ObservationIgnored private var hasTurnedCamera = false
 
     private var isHeld: Bool { steer != nil || throttle != nil }
 
@@ -92,7 +91,6 @@ final class DriveController {
         isHornHeld = false
         isHornDue = false
         wasPadHorn = false
-        panToSend = nil
         rover.send("S")
     }
 
@@ -125,14 +123,18 @@ final class DriveController {
             if wasPadHorn { isHornHeld = false }
             wasPadHorn = false
             wasPadLight = false
-            isCentring = false
+            if isPadTurningCamera { pan = 0 }
+            isPadTurningCamera = false
             return
         }
         hasGamepad = true
 
         let steer = stick(pad.leftThumbstick.xAxis.value)
         if steer != self.steer { self.steer = steer }
-        let throttle = stick(pad.rightThumbstick.yAxis.value)
+        let forward = stick(pad.rightTrigger.value)
+        let reverse = stick(pad.leftTrigger.value)
+        // Both together stop the rover but still count as held.
+        let throttle = forward != nil && reverse != nil ? 0 : forward ?? reverse.map { -$0 }
         if throttle != self.throttle { self.throttle = throttle }
 
         let horn = pad.buttonA.isPressed
@@ -144,20 +146,12 @@ final class DriveController {
         if light, !wasPadLight, canUseLight { isLightOn.toggle() }
         wasPadLight = light
 
-        let left = pad.leftShoulder.isPressed
-        let right = pad.rightShoulder.isPressed
-        if left, right {
-            isCentring = true
-            if pan != 0 { pan = 0 }
-        } else if !left, !right {
-            isCentring = false
-        } else if !isCentring {
-            let next = max(-1, min(1, pan + (right ? Self.panPerTurn : -Self.panPerTurn)))
-            if next != pan { pan = next }
-        }
+        let look = stick(pad.rightThumbstick.xAxis.value)
+        if look != nil || isPadTurningCamera, pan != look ?? 0 { pan = look ?? 0 }
+        isPadTurningCamera = look != nil
     }
 
-    /// A stick never rests at exactly zero. Inside the dead zone it counts as released.
+    /// A stick or trigger never rests at exactly zero. Inside the dead zone it counts as released.
     private func stick(_ value: Float) -> Double? {
         let push = withDeadZone(Double(value), Joystick.deadZone)
         return push == 0 ? nil : push
@@ -175,7 +169,6 @@ final class DriveController {
         guard rover.status == .connected else {
             isLinked = false
             isHornDue = false
-            panToSend = nil
             show(.reconnecting)
             return
         }
@@ -186,6 +179,8 @@ final class DriveController {
             lastReply = now
             nextLight = now
             isBlocked = isHeld
+            // The last angle may have been lost with the old link.
+            if hasTurnedCamera { panToSend = Int((pan * 60).rounded()) }
         }
 
         let silence = now - lastReply
@@ -200,11 +195,12 @@ final class DriveController {
 
         show(isBusy ? .busy : isLate ? .weak : isBlocked ? .letGo : video.isLive ? .ready : .noVideo)
         if !canDrive { isHornDue = false }
-        if state != .ready { panToSend = nil }
 
         if waiting < Self.maxWaiting {
-            let limit = isBlocked ? 0 : Double(speed.rawValue)
-            send("D \(Int(((throttle ?? 0) * limit).rounded())) \(Int(((steer ?? 0) * limit).rounded()))")
+            // The speed limits driving only, so slow can still turn sharply.
+            let drive = isBlocked ? 0 : (throttle ?? 0) * Double(speed.rawValue)
+            let turn = isBlocked ? 0 : (steer ?? 0) * 100
+            send("D \(Int(drive.rounded())) \(Int(turn.rounded()))")
             isExtraTurn = true
         }
         if isExtraTurn { sendExtra() }
@@ -224,8 +220,9 @@ final class DriveController {
             // Repeated so the headlight matches the button after the rover restarts.
             send("L \(isLightOn ? 1 : 0)")
             nextLight = now + .seconds(1)
-        } else if let angle = panToSend {
+        } else if state == .ready, let angle = panToSend {
             send("P \(angle)")
+            hasTurnedCamera = true
             panToSend = nil
         } else {
             return

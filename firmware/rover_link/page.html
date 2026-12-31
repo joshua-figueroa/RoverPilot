@@ -193,8 +193,9 @@ setInterval(()=>{
   if(horn.disabled)releaseHorn();
   if(late||busy||blocked||!lastFrame)cancelPan();
   if(waiting>=MAX_WAITING)return;
-  const k=blocked?0:speed;
-  send('D '+(Math.round(drive.value*k)||0)+' '+(Math.round(steer.value*k)||0));
+  // The speed limits driving only, so slow can still turn sharply.
+  const go=blocked?0:1;
+  send('D '+(Math.round(drive.value*speed*go)||0)+' '+(Math.round(steer.value*100*go)||0));
   if(pendingPan!==null&&waiting<MAX_WAITING){
     send('P '+pendingPan);
     pendingPan=null;

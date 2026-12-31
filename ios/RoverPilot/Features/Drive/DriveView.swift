@@ -26,7 +26,7 @@ struct DriveView: View {
                 VStack(spacing: 0) {
                     topBar
                     Spacer(minLength: 0)
-                    // A controller's sticks take over from the joysticks on screen.
+                    // A controller takes over from the joysticks on screen.
                     let showsJoysticks = !gamepad.isConnected
                     HStack(alignment: .bottom, spacing: 20) {
                         if showsJoysticks {
@@ -141,7 +141,7 @@ private struct StatusSign: View {
         case .reconnecting: "Reconnecting"
         case .weak: "Weak connection"
         case .busy: "Another phone is driving"
-        case .letGo: "Let go of both joysticks"
+        case .letGo: "Let go of the controls"
         }
     }
 }

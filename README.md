@@ -2,7 +2,7 @@
 
 Drive a four-wheel rover from your phone, with live video. The rover creates its own Wi-Fi network and serves its own control page, so there is no app to install and no internet needed.
 
-The left joystick steers and the right one drives forward and back. A slider between them turns the camera. The page also has three speeds, a horn and a headlight switch.
+The left joystick steers and the right one drives forward and back. Steering works like a car: it does nothing on its own and curves the rover while it drives. A slider between them turns the camera. The page also has three speeds, a horn and a headlight switch.
 
 It starts with a welcome screen and runs in full screen. Safari on iPhone only allows that for Home Screen apps, so open the Share menu, tap **Add to Home Screen** and start RoverPilot from its icon.
 
@@ -24,11 +24,24 @@ flowchart LR
 - **ESP32-CAM** serves live video and the drive page and passes drive, camera pan, horn and headlight commands to the Mega.
 - **Arduino Mega** runs the motors, camera servo, horn and headlight, and decides when it is safe to move.
 
+## Game controller
+
+The iPhone app in [`ios`](ios) also works with a game controller.
+
+| Control | Does |
+|---|---|
+| Left stick | Turn |
+| R2 / RT | Forward, faster the harder it is pressed |
+| L2 / LT | Reverse, faster the harder it is pressed |
+| Right stick | Turn the camera. It returns to centre on release |
+| Cross / A | Horn |
+| Circle / B | Light on or off |
+
 ## Safety
 
 - The motors stop if no command arrives for 300 ms, such as when Wi-Fi drops.
 - The page stops the rover if live video is lost while you are driving.
-- After a stop, a lost connection or power-up, the rover waits until both joysticks are released.
+- After a stop, a lost connection or power-up, the rover waits until steering and driving are both released.
 - Only one phone can drive at a time.
 
 ## Hardware
@@ -127,7 +140,7 @@ One command per line at 115200 baud, from the ESP32 or over USB:
 
 | Command | Meaning |
 |---|---|
-| `D <throttle> <steer>` | Drive, each from -100 to 100. Forward and right are positive. |
+| `D <throttle> <steer>` | Drive, each from -100 to 100. Forward and right are positive. Steer sets how much the inner wheels slow down, and at 100 they stop. With no throttle the rover stays still. |
 | `P <offset>` | Pan the camera, from -60 to 60. Moving the slider right is positive. |
 | `H` | Sound the horn for 225 ms. Repeat to keep it on. |
 | `L <0 or 1>` | Turn the headlight off or on |
