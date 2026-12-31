@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Moves along one axis and springs back when released.
+/// Moves along one axis and springs back when released. It lights up while it is moving the rover.
 struct Joystick: View {
     let axis: Axis
     let size: CGFloat
+    let canDrive: Bool
     @Binding var value: Double?
 
     // Gesture state also resets when iOS cancels a touch, so a joystick can never stick.
@@ -14,15 +15,16 @@ struct Joystick: View {
     var body: some View {
         let reach = size * 0.32
         let offset = (push ?? 0) * reach
+        let isMoving = canDrive && push.map { withDeadZone($0, Self.deadZone) != 0 } == true
 
         ZStack {
             Circle().fill(Color.ink.opacity(0.55))
-            Circle().strokeBorder(Color.paper.opacity(0.45), lineWidth: 2)
+            Circle().strokeBorder(isMoving ? Color.horn : Color.paper.opacity(0.45), lineWidth: isMoving ? 4 : 2)
             Capsule()
                 .fill(Color.paper.opacity(0.35))
                 .frame(width: axis == .horizontal ? size * 0.74 : 4, height: axis == .horizontal ? 4 : size * 0.74)
             Circle()
-                .fill(Color.paper)
+                .fill(isMoving ? Color.horn : Color.paper)
                 .frame(width: size * 0.36)
                 .offset(x: axis == .horizontal ? offset : 0, y: axis == .vertical ? -offset : 0)
                 .animation(push == nil ? .snappy(duration: 0.15) : nil, value: push)
@@ -81,18 +83,19 @@ struct CameraSlider: View {
 
 /// Sounds for as long as it is held.
 struct HornButton: View {
+    // Only dims. Disabling it would drop the press, and the horn has to carry on after a brief weak moment.
+    let isReady: Bool
     @Binding var isHeld: Bool
 
     @GestureState private var isPressed = false
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         ControlFace(title: "Horn", icon: "speaker.wave.2.fill", fill: .horn, ink: .ink)
             .brightness(isPressed ? 0.15 : 0)
             .scaleEffect(isPressed ? 0.96 : 1)
-            .opacity(isEnabled ? 1 : 0.5)
+            .opacity(isReady ? 1 : 0.5)
             .gesture(DragGesture(minimumDistance: 0).updating($isPressed) { _, pressed, _ in pressed = true })
-            .onChange(of: isPressed) { isHeld = isPressed && isEnabled }
+            .onChange(of: isPressed) { isHeld = isPressed }
             .sensoryFeedback(.impact, trigger: isPressed) { _, pressed in pressed }
             .accessibilityElement()
             .accessibilityLabel("Horn")

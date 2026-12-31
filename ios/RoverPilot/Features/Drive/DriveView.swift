@@ -4,7 +4,12 @@ struct DriveView: View {
     let disconnect: () -> Void
 
     @State private var controller: DriveController
+    @State private var isAskingToDisconnect = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The rover stands still while the app is not in front or the question covers the controls.
+    private var isPaused: Bool { scenePhase != .active || isAskingToDisconnect }
 
     init(rover: RoverConnection, disconnect: @escaping () -> Void) {
         self.disconnect = disconnect
@@ -20,20 +25,28 @@ struct DriveView: View {
                     topBar
                     Spacer(minLength: 0)
                     HStack(alignment: .bottom, spacing: 20) {
-                        Joystick(axis: .horizontal, size: stick, value: $controller.steer)
+                        Joystick(axis: .horizontal, size: stick, canDrive: controller.canDrive, value: $controller.steer)
                         Spacer(minLength: 0)
                         middle
                         Spacer(minLength: 0)
-                        Joystick(axis: .vertical, size: stick, value: $controller.throttle)
+                        Joystick(axis: .vertical, size: stick, canDrive: controller.canDrive, value: $controller.throttle)
                     }
                 }
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)
             .padding(.bottom, 4)
+            .accessibilityHidden(isAskingToDisconnect)
+
+            if isAskingToDisconnect {
+                DisconnectPopup(cancel: { isAskingToDisconnect = false }, disconnect: disconnect)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.08)))
+            }
         }
+        .animation(.snappy(duration: 0.2), value: isAskingToDisconnect)
         .background(Color.ink.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .all)
         .task { await controller.run() }
@@ -42,19 +55,19 @@ struct DriveView: View {
             UIApplication.shared.isIdleTimerDisabled = false
             controller.finish()
         }
-        .onChange(of: scenePhase) {
-            if scenePhase == .active { controller.resume() } else { controller.pause() }
+        .onChange(of: isPaused) {
+            if isPaused { controller.pause() } else { controller.resume() }
         }
         .sensoryFeedback(.warning, trigger: controller.state) { _, now in now == .letGo || now == .reconnecting }
     }
 
     private var topBar: some View {
         ZStack(alignment: .top) {
-            StatusPill(state: controller.state)
+            StatusSign(state: controller.state)
             HStack {
                 SpeedPicker(speed: $controller.speed)
                 Spacer()
-                DisconnectButton(action: disconnect)
+                DisconnectButton { isAskingToDisconnect = true }
             }
         }
     }
@@ -62,8 +75,7 @@ struct DriveView: View {
     private var middle: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                HornButton(isHeld: $controller.isHornHeld)
-                    .disabled(!controller.canUseHorn)
+                HornButton(isReady: controller.canDrive, isHeld: $controller.isHornHeld)
                 LightButton(isOn: $controller.isLightOn)
                     .disabled(!controller.canUseLight)
             }
@@ -91,18 +103,26 @@ private struct VideoScreen: View {
     }
 }
 
-private struct StatusPill: View {
+/// Quiet while all is well, and a yellow warning sign when it is not.
+private struct StatusSign: View {
     let state: DriveController.State
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let isWarning = state != .ready
         HStack(spacing: 8) {
-            Circle().fill(state == .ready ? Color.green : .orange).frame(width: 10)
-            Text(text).font(.subheadline.weight(.semibold))
+            if isWarning {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16))
+            } else {
+                Circle().fill(Color.green).frame(width: 10)
+            }
+            Text(text).font(.sign(24)).offset(y: 3)
         }
-        .foregroundStyle(Color.paper)
-        .padding(.horizontal, 14)
-        .frame(minHeight: 44)
-        .background(Color.ink.opacity(0.7), in: .capsule)
+        .foregroundStyle(isWarning ? Color.ink : Color.paper)
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+        .background(isWarning ? Color.horn : Color.ink.opacity(0.7), in: shape)
+        .overlay { shape.strokeBorder(isWarning ? Color.ink : Color.paper.opacity(0.45), lineWidth: 2) }
         .accessibilityElement(children: .combine)
     }
 

@@ -19,14 +19,20 @@ final class DriveController {
         didSet { panToSend = Int((pan * 60).rounded()) }
     }
     var speed = Speed.mid
-    var isHornHeld = false
+    var isHornHeld = false {
+        didSet {
+            guard isHornHeld, !oldValue else { return }
+            isHornDue = true
+            if !isPaused { sendExtra() }  // at once, not on the next turn
+        }
+    }
     var isLightOn = false {
         didSet { nextLight = .now }
     }
 
     private(set) var state = State.reconnecting
-    var canUseHorn: Bool { state == .ready || state == .noVideo }
-    var canUseLight: Bool { canUseHorn || state == .letGo }
+    var canDrive: Bool { state == .ready || state == .noVideo }
+    var canUseLight: Bool { canDrive || state == .letGo }
 
     let video = VideoFeed()
 
@@ -47,6 +53,9 @@ final class DriveController {
     @ObservationIgnored private var lastReply = ContinuousClock.now
     @ObservationIgnored private var nextLight = ContinuousClock.now
     @ObservationIgnored private var nextHorn = ContinuousClock.now
+    /// A press that has not been sent yet, so even a quick tap sounds.
+    @ObservationIgnored private var isHornDue = false
+    @ObservationIgnored private var isExtraTurn = true
     @ObservationIgnored private var panToSend: Int?
 
     private var isHeld: Bool { steer != nil || throttle != nil }
@@ -70,6 +79,7 @@ final class DriveController {
         guard !isPaused else { return }
         isPaused = true
         isHornHeld = false
+        isHornDue = false
         panToSend = nil
         rover.send("S")
     }
@@ -95,10 +105,14 @@ final class DriveController {
     private func step() {
         let now = ContinuousClock.now
         if !isHeld { isBlocked = false }
+        if video.isLive, now - video.lastPicture > Self.videoLostAfter {
+            video.markLost()
+            if isHeld { isBlocked = true }
+        }
 
         guard rover.status == .connected else {
             isLinked = false
-            isHornHeld = false
+            isHornDue = false
             panToSend = nil
             show(.reconnecting)
             return
@@ -120,33 +134,41 @@ final class DriveController {
             return
         }
         let isLate = silence > Self.lateAfter
-        if video.isLive, now - video.lastPicture > Self.videoLostAfter {
-            video.markLost()
-            if isHeld { isBlocked = true }
-        }
         if isLate, isHeld { isBlocked = true }
 
         show(isBusy ? .busy : isLate ? .weak : isBlocked ? .letGo : video.isLive ? .ready : .noVideo)
-        if !canUseHorn { isHornHeld = false }
+        if !canDrive { isHornDue = false }
         if state != .ready { panToSend = nil }
 
-        guard waiting < Self.maxWaiting else { return }
-        let limit = isBlocked ? 0 : Double(speed.rawValue)
-        send("D \(Int(((throttle ?? 0) * limit).rounded())) \(Int(((steer ?? 0) * limit).rounded()))")
-        if let angle = panToSend, waiting < Self.maxWaiting {
-            send("P \(angle)")
-            panToSend = nil
+        if waiting < Self.maxWaiting {
+            let limit = isBlocked ? 0 : Double(speed.rawValue)
+            send("D \(Int(((throttle ?? 0) * limit).rounded())) \(Int(((steer ?? 0) * limit).rounded()))")
+            isExtraTurn = true
         }
-        // Repeated so the headlight matches the button after the rover restarts.
-        if now >= nextLight, waiting < Self.maxWaiting - 1 {
+        if isExtraTurn { sendExtra() }
+    }
+
+    /// Sends the most urgent of the horn, light and camera. They have one place that driving cannot use, so a
+    /// slow link never holds them back, and they take turns with driving, so they never hold that back either.
+    private func sendExtra() {
+        guard waiting <= Self.maxWaiting else { return }
+        let now = ContinuousClock.now
+        if canDrive, isHornDue || (isHornHeld && now >= nextHorn) {
+            // Each command sounds the horn briefly, so it stops by itself if the link drops.
+            send("H")
+            isHornDue = false
+            nextHorn = now + .milliseconds(150)
+        } else if now >= nextLight {
+            // Repeated so the headlight matches the button after the rover restarts.
             send("L \(isLightOn ? 1 : 0)")
             nextLight = now + .seconds(1)
+        } else if let angle = panToSend {
+            send("P \(angle)")
+            panToSend = nil
+        } else {
+            return
         }
-        // Each command sounds the horn briefly, so it stops by itself if the link drops.
-        if isHornHeld, now >= nextHorn, waiting < Self.maxWaiting - 1 {
-            send("H")
-            nextHorn = now + .milliseconds(150)
-        }
+        isExtraTurn = false
     }
 
     private func show(_ next: State) {
