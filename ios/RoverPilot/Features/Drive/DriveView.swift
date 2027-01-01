@@ -5,12 +5,8 @@ struct DriveView: View {
     let disconnect: () -> Void
 
     @State private var controller: DriveController
-    @State private var isAskingToDisconnect = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// The rover stands still while the app is not in front or the question covers the controls.
-    private var isPaused: Bool { scenePhase != .active || isAskingToDisconnect }
 
     init(rover: RoverConnection, gamepad: GamepadInput, disconnect: @escaping () -> Void) {
         self.gamepad = gamepad
@@ -19,63 +15,77 @@ struct DriveView: View {
     }
 
     var body: some View {
+        scene
+            .animation(.snappy(duration: 0.2), value: controller.isAskingToLeave)
+            .background(Color.ink.ignoresSafeArea())
+            .environment(\.colorScheme, .dark)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .persistentSystemOverlays(.hidden)
+            .defersSystemGestures(on: .all)
+            .task { await controller.run() }
+            .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+            .onDisappear {
+                UIApplication.shared.isIdleTimerDisabled = false
+                controller.finish()
+            }
+            .onChange(of: scenePhase) { controller.isInFront = scenePhase == .active }
+            .onChange(of: controller.hasLeft) { disconnect() }
+            .sensoryFeedback(.warning, trigger: controller.state) { _, now in now == .letGo || now == .reconnecting }
+    }
+
+    private var scene: some View {
         ZStack {
             VideoScreen(video: controller.video)
-            GeometryReader { space in
-                let stick = min(176, space.size.height - 96)
-                VStack(spacing: 0) {
-                    topBar
-                    Spacer(minLength: 0)
-                    // A controller takes over from the joysticks on screen.
-                    let showsJoysticks = !gamepad.isConnected
-                    HStack(alignment: .bottom, spacing: 20) {
-                        if showsJoysticks {
-                            Joystick(axis: .horizontal, size: stick, canDrive: controller.canDrive, value: $controller.steer)
-                        }
-                        Spacer(minLength: 0)
-                        middle
-                        Spacer(minLength: 0)
-                        if showsJoysticks {
-                            Joystick(axis: .vertical, size: stick, canDrive: controller.canDrive, value: $controller.throttle)
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-            .padding(.bottom, 4)
-            .accessibilityHidden(isAskingToDisconnect)
+            controls
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+                .padding(.bottom, 4)
+                .accessibilityHidden(controller.isAskingToLeave)
 
-            if isAskingToDisconnect {
-                DisconnectPopup(cancel: { isAskingToDisconnect = false }, disconnect: disconnect)
+            if controller.isAskingToLeave {
+                DisconnectPopup(pad: gamepad.pad, cancel: controller.keepDriving, disconnect: controller.leave)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.08)))
             }
         }
-        .animation(.snappy(duration: 0.2), value: isAskingToDisconnect)
-        .background(Color.ink.ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .persistentSystemOverlays(.hidden)
-        .defersSystemGestures(on: .all)
-        .task { await controller.run() }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
-            controller.finish()
+    }
+
+    private var controls: some View {
+        GeometryReader { space in
+            let stick = min(176, space.size.height - 96)
+            VStack(spacing: 0) {
+                topBar
+                Spacer(minLength: 0)
+                // A controller takes over from the joysticks on screen.
+                let showsJoysticks = !gamepad.isConnected
+                HStack(alignment: .bottom, spacing: 20) {
+                    if showsJoysticks {
+                        Joystick(axis: .horizontal, size: stick, canDrive: controller.canDrive, value: $controller.steer)
+                    }
+                    Spacer(minLength: 0)
+                    middle
+                    Spacer(minLength: 0)
+                    if showsJoysticks {
+                        Joystick(axis: .vertical, size: stick, canDrive: controller.canDrive, value: $controller.throttle)
+                    }
+                }
+            }
         }
-        .onChange(of: isPaused) {
-            if isPaused { controller.pause() } else { controller.resume() }
-        }
-        .sensoryFeedback(.warning, trigger: controller.state) { _, now in now == .letGo || now == .reconnecting }
     }
 
     private var topBar: some View {
         ZStack(alignment: .top) {
-            StatusSign(state: controller.state)
+            VStack(spacing: 8) {
+                StatusSign(state: controller.state)
+                if let note = controller.photoNote {
+                    PhotoSign(result: note).transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: controller.photoNote)
+            .sensoryFeedback(.success, trigger: controller.photoNote) { _, now in now == .saved }
             HStack {
                 SpeedButton(speed: $controller.speed)
                 Spacer()
-                DisconnectButton { isAskingToDisconnect = true }
+                DisconnectButton(action: controller.askToLeave)
             }
         }
     }
@@ -108,6 +118,33 @@ private struct VideoScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
+    }
+}
+
+/// Says for a moment what came of a photo.
+private struct PhotoSign: View {
+    let result: PhotoSaver.Result
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        HStack(spacing: 8) {
+            Image(systemName: result == .saved ? "photo.fill" : "exclamationmark.triangle.fill").font(.system(size: 16))
+            Text(text).font(.sign(24)).offset(y: 3)
+        }
+        .foregroundStyle(result == .saved ? Color.paper : Color.ink)
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+        .background(result == .saved ? Color.ink.opacity(0.7) : Color.horn, in: shape)
+        .overlay { shape.strokeBorder(result == .saved ? Color.paper.opacity(0.45) : Color.ink, lineWidth: 2) }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var text: String {
+        switch result {
+        case .saved: "Photo saved"
+        case .notAllowed: "Allow photos in Settings"
+        case .failed: "Photo not saved"
+        }
     }
 }
 

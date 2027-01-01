@@ -6,6 +6,8 @@ import Observation
 @Observable
 final class VideoFeed {
     private(set) var picture: CGImage?
+    /// The same picture as the camera sent it, for saving.
+    @ObservationIgnored private(set) var original: Data?
     private(set) var isLive = false
     @ObservationIgnored private(set) var lastPicture = ContinuousClock.now
 
@@ -41,6 +43,7 @@ final class VideoFeed {
                 coming = Task { await ask() }
                 guard let next = await Self.decode(data), !Task.isCancelled else { continue }
                 picture = next
+                original = data
                 lastPicture = .now
                 isLive = true
             }

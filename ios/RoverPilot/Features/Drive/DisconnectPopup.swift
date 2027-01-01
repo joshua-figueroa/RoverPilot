@@ -1,7 +1,10 @@
+import GameController
 import SwiftUI
 
 /// A road sign that asks before leaving. Only its buttons close it, because thumbs rest on the joysticks behind it.
 struct DisconnectPopup: View {
+    /// Shows which buttons answer, when a controller is connected.
+    let pad: GCExtendedGamepad?
     let cancel: () -> Void
     let disconnect: () -> Void
 
@@ -18,9 +21,9 @@ struct DisconnectPopup: View {
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 20)
                 HStack(spacing: 14) {
-                    Button("Keep driving", action: cancel)
+                    Button(action: cancel) { answer("Keep driving", pad?.buttonB) }
                         .buttonStyle(GameButtonStyle(role: .secondary))
-                    Button("Disconnect", action: disconnect)
+                    Button(action: disconnect) { answer("Disconnect", pad?.buttonA) }
                         .buttonStyle(GameButtonStyle())
                 }
             }
@@ -37,8 +40,20 @@ struct DisconnectPopup: View {
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, cancel)
     }
+
+    private func answer(_ title: String, _ button: GCControllerButtonInput?) -> some View {
+        HStack(spacing: 10) {
+            if let symbol = button?.sfSymbolsName {
+                Image(systemName: symbol)
+                    .font(.system(size: 24, weight: .semibold))
+                    .offset(y: -4)  // undoes the shift the lettering needs
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+        }
+    }
 }
 
 #Preview(traits: .landscapeLeft) {
-    DisconnectPopup(cancel: {}, disconnect: {})
+    DisconnectPopup(pad: nil, cancel: {}, disconnect: {})
 }

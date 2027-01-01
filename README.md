@@ -41,6 +41,10 @@ The iPhone app in [`ios`](ios) also works with a game controller.
 | Cross / A | Horn |
 | Circle / B | Light on or off |
 | Square / X | Next speed: slow, mid, fast |
+| Triangle / Y | Save a photo from the camera to the phone |
+| Options / Menu | Stop and ask to disconnect. Then Cross / A disconnects and Circle / B keeps driving |
+
+The controller buzzes once when the link gets weak and twice when the rover stops itself, if it can vibrate.
 
 ## Safety
 

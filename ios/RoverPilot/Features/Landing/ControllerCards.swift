@@ -48,6 +48,8 @@ struct ControlsCard: View {
         let horn = pad?.buttonA.sfSymbolsName ?? "a.circle"
         let light = pad?.buttonB.sfSymbolsName ?? "b.circle"
         let speed = pad?.buttonX.sfSymbolsName ?? "x.circle"
+        let photo = pad?.buttonY.sfSymbolsName ?? "y.circle"
+        let menu = pad?.buttonMenu.sfSymbolsName ?? "line.3.horizontal.circle"
 
         SignCard(title: "Controls", close: close) {
             HStack(alignment: .top, spacing: 28) {
@@ -61,6 +63,8 @@ struct ControlsCard: View {
                     row(horn, "Horn", spoken: "Hold \(pad?.buttonA.localizedName ?? "A")")
                     row(light, "Light", spoken: "Press \(pad?.buttonB.localizedName ?? "B")")
                     row(speed, "Speed", spoken: "Press \(pad?.buttonX.localizedName ?? "X") for the next speed")
+                    row(photo, "Photo", spoken: "Press \(pad?.buttonY.localizedName ?? "Y")")
+                    row(menu, "Disconnect", spoken: "Press \(pad?.buttonMenu.localizedName ?? "Menu")")
                 }
             }
         } buttons: {

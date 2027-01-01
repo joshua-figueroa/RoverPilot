@@ -39,6 +39,18 @@ final class DriveController {
         didSet { nextLight = .now }
     }
 
+    /// The rover stands still while the app is not in front.
+    @ObservationIgnored var isInFront = true {
+        didSet { if isInFront { resume() } else { pause() } }
+    }
+    /// While the question is open the rover stands still, and the controller answers it instead of driving.
+    private(set) var isAskingToLeave = false
+    private(set) var hasLeft = false
+    /// True while iOS asks to allow photos. That covers the video but does not count as leaving the front.
+    @ObservationIgnored private var isAskingForPhotos = false
+    /// What came of the last photo, shown for a moment.
+    private(set) var photoNote: PhotoSaver.Result?
+
     private(set) var state = State.reconnecting
     var canDrive: Bool { state == .ready || state == .noVideo }
     var canUseLight: Bool { canDrive || state == .letGo }
@@ -55,8 +67,11 @@ final class DriveController {
     private let gamepad: GamepadInput
     @ObservationIgnored private var hasGamepad = false
     @ObservationIgnored private var wasPadHorn = false
-    @ObservationIgnored private var wasPadLight = false
-    @ObservationIgnored private var wasPadSpeed = false
+    /// Buttons that are still down, so each press counts once.
+    @ObservationIgnored private var heldButtons: Set<ObjectIdentifier> = []
+    private let rumble = Rumble()
+    @ObservationIgnored private var nextWeakBuzz = ContinuousClock.now
+    @ObservationIgnored private var photo: Task<Void, Never>?
     /// True while the right stick turns the camera, so letting go centres it once and then leaves the slider alone.
     @ObservationIgnored private var isPadTurningCamera = false
     @ObservationIgnored private var isPaused = false
@@ -87,14 +102,14 @@ final class DriveController {
         rover.onReply = { [weak self] in self?.received($0) }
         async let feed: Void = video.run()
         while !Task.isCancelled {
-            if !isPaused { step() }
+            if isAskingToLeave, isInFront { readAnswer() } else if !isPaused { step() }
             try? await Task.sleep(for: Self.sendEvery)
         }
         await feed
     }
 
     /// Stops the rover and sends nothing more until `resume`.
-    func pause() {
+    private func pause() {
         guard !isPaused else { return }
         isPaused = true
         isHornHeld = false
@@ -103,10 +118,26 @@ final class DriveController {
         rover.send("S")
     }
 
-    func resume() {
-        guard isPaused else { return }
+    private func resume() {
+        guard isPaused, isInFront, !isAskingToLeave, !isAskingForPhotos else { return }
         isPaused = false
         isLinked = false
+        ignoreHeldButtons()
+    }
+
+    func askToLeave() {
+        pause()
+        ignoreHeldButtons()
+        isAskingToLeave = true
+    }
+
+    func keepDriving() {
+        isAskingToLeave = false
+        resume()
+    }
+
+    func leave() {
+        hasLeft = true
     }
 
     func finish() {
@@ -131,8 +162,7 @@ final class DriveController {
             throttle = nil
             if wasPadHorn { isHornHeld = false }
             wasPadHorn = false
-            wasPadLight = false
-            wasPadSpeed = false
+            heldButtons = []
             if isPadTurningCamera { pan = 0 }
             isPadTurningCamera = false
             return
@@ -152,16 +182,58 @@ final class DriveController {
             wasPadHorn = horn
             isHornHeld = horn
         }
-        let light = pad.buttonB.isPressed
-        if light, !wasPadLight, canUseLight { isLightOn.toggle() }
-        wasPadLight = light
-        let nextSpeed = pad.buttonX.isPressed
-        if nextSpeed, !wasPadSpeed { speed = speed.next }
-        wasPadSpeed = nextSpeed
+        if isNewPress(pad.buttonB), canUseLight { isLightOn.toggle() }
+        if isNewPress(pad.buttonX) { speed = speed.next }
+        if isNewPress(pad.buttonY) { takePhoto() }
 
         let look = stick(pad.rightThumbstick.xAxis.value)
         if look != nil || isPadTurningCamera, pan != look ?? 0 { pan = look ?? 0 }
         isPadTurningCamera = look != nil
+
+        if isNewPress(pad.buttonMenu) { askToLeave() }
+    }
+
+    /// The same buttons mean yes and back while the question is open.
+    private func readAnswer() {
+        guard let pad = gamepad.pad else { return }
+        let yes = isNewPress(pad.buttonA), back = isNewPress(pad.buttonB), menu = isNewPress(pad.buttonMenu)
+        if back || menu { keepDriving() } else if yes { leave() }
+    }
+
+    /// True once for each press, however long it is held.
+    private func isNewPress(_ button: GCControllerButtonInput) -> Bool {
+        guard button.isPressed else {
+            heldButtons.remove(ObjectIdentifier(button))
+            return false
+        }
+        return heldButtons.insert(ObjectIdentifier(button)).inserted
+    }
+
+    /// A button held from before must not count as a press when its meaning changes.
+    private func ignoreHeldButtons() {
+        guard let pad = gamepad.pad else { return }
+        for button in [pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY, pad.buttonMenu] { _ = isNewPress(button) }
+    }
+
+    private func takePhoto() {
+        // An old picture is not what the rover sees now.
+        guard video.isLive, let original = video.original else { return }
+        photo?.cancel()
+        if PhotoSaver.willAsk {
+            isAskingForPhotos = true
+            pause()
+        }
+        photo = Task {
+            let result = await PhotoSaver.save(original)
+            if isAskingForPhotos {
+                isAskingForPhotos = false
+                resume()
+            }
+            guard !Task.isCancelled else { return }
+            photoNote = result
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { photoNote = nil }
+        }
     }
 
     /// A stick or trigger never rests at exactly zero. Inside the dead zone it counts as released.
@@ -172,6 +244,7 @@ final class DriveController {
 
     private func step() {
         readGamepad()
+        guard !isPaused else { return }  // the controller has just opened a question
         let now = ContinuousClock.now
         if !isHeld { isBlocked = false }
         if video.isLive, now - video.lastPicture > Self.videoLostAfter {
@@ -244,7 +317,19 @@ final class DriveController {
     }
 
     private func show(_ next: State) {
-        if state != next { state = next }
+        guard state != next else { return }
+        state = next
+        guard let controller = gamepad.pad?.controller else { return }
+        switch next {
+        case .letGo, .reconnecting:
+            rumble.play(.stopped, on: controller)
+        case .weak where ContinuousClock.now >= nextWeakBuzz:
+            // A link on the edge comes and goes, and must not buzz all the time.
+            nextWeakBuzz = .now + .seconds(3)
+            rumble.play(.weakLink, on: controller)
+        default:
+            break
+        }
     }
 
     private func send(_ text: String) {
